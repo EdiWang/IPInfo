@@ -22,60 +22,28 @@ public sealed class ClientIpResolverTests
         Assert.Equal(IPAddress.Parse("2001:db8::8"), result.IpV6);
     }
 
-    [Fact]
-    public void ResolveClientIpV4_UsesLeftmostXForwardedForAddress()
+    [Theory]
+    [InlineData("1.1.1.8, 10.0.0.1", "192.168.0.10", "1.1.1.8")]
+    [InlineData("not-an-ip", "192.168.0.10", "192.168.0.10")]
+    [InlineData(null, "::ffff:192.168.0.10", "192.168.0.10")]
+    [InlineData("::ffff:192.168.0.10", null, "192.168.0.10")]
+    [InlineData(null, "2001:db8::1", null)]
+    public void ResolveClientIp_ResolvesIpv4(string? xForwardedFor, string? remoteIp, string? expectedIpV4)
     {
         var context = new DefaultHttpContext();
-        context.Request.Headers["X-Forwarded-For"] = "1.1.1.8, 10.0.0.1";
-        context.Connection.RemoteIpAddress = IPAddress.Parse("192.168.0.10");
+        if (xForwardedFor is not null)
+        {
+            context.Request.Headers["X-Forwarded-For"] = xForwardedFor;
+        }
 
-        var result = ClientIpResolver.ResolveClientIpV4(context);
+        if (remoteIp is not null)
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(remoteIp);
+        }
 
-        Assert.Equal(IPAddress.Parse("1.1.1.8"), result);
-    }
+        var result = ClientIpResolver.ResolveClientIp(context);
 
-    [Fact]
-    public void ResolveClientIpV4_FallsBackToRemoteIp_WhenXForwardedForIsInvalid()
-    {
-        var context = new DefaultHttpContext();
-        context.Request.Headers["X-Forwarded-For"] = "not-an-ip";
-        context.Connection.RemoteIpAddress = IPAddress.Parse("192.168.0.10");
-
-        var result = ClientIpResolver.ResolveClientIpV4(context);
-
-        Assert.Equal(IPAddress.Parse("192.168.0.10"), result);
-    }
-
-    [Fact]
-    public void ResolveClientIpV4_MapsIpv4MappedIpv6RemoteIp()
-    {
-        var context = new DefaultHttpContext();
-        context.Connection.RemoteIpAddress = IPAddress.Parse("::ffff:192.168.0.10");
-
-        var result = ClientIpResolver.ResolveClientIpV4(context);
-
-        Assert.Equal(IPAddress.Parse("192.168.0.10"), result);
-    }
-
-    [Fact]
-    public void ResolveClientIpV4_MapsIpv4MappedIpv6XForwardedForAddress()
-    {
-        var context = new DefaultHttpContext();
-        context.Request.Headers["X-Forwarded-For"] = "::ffff:192.168.0.10";
-
-        var result = ClientIpResolver.ResolveClientIpV4(context);
-
-        Assert.Equal(IPAddress.Parse("192.168.0.10"), result);
-    }
-
-    [Fact]
-    public void ResolveClientIpV4_ReturnsNull_WhenNoIpv4IsAvailable()
-    {
-        var context = new DefaultHttpContext();
-        context.Connection.RemoteIpAddress = IPAddress.Parse("2001:db8::1");
-
-        var result = ClientIpResolver.ResolveClientIpV4(context);
-
-        Assert.Null(result);
+        Assert.NotNull(result);
+        Assert.Equal(expectedIpV4, result.IpV4?.ToString());
     }
 }

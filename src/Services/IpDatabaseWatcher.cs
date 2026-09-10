@@ -12,14 +12,7 @@ internal sealed class IpDatabaseWatcher(
         using var timer = new PeriodicTimer(_interval);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try
-            {
-                databases.TryReloadAll(logger);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to reload configured IP databases.");
-            }
+            databases.TryReloadAll(logger);
         }
     }
 }

@@ -2,7 +2,6 @@ namespace IPInfo.Services;
 
 public sealed class IpDatabaseProviderOptions
 {
-    public bool Enabled { get; init; } = true;
     public string Type { get; init; } = IpDatabaseProviderTypes.Qqwry;
     public string Path { get; init; } = string.Empty;
     public string Locale { get; init; } = "zh-CN";
@@ -25,7 +24,6 @@ public static class IpDatabaseOptions
         if (configuredProviders is { Length: > 0 })
         {
             return configuredProviders
-                .Where(provider => provider.Enabled)
                 .Select(Normalize)
                 .ToArray();
         }
@@ -53,7 +51,6 @@ public static class IpDatabaseOptions
 
         return new IpDatabaseProviderOptions
         {
-            Enabled = provider.Enabled,
             Type = type,
             Path = path,
             Locale = string.IsNullOrWhiteSpace(provider.Locale) ? "zh-CN" : provider.Locale

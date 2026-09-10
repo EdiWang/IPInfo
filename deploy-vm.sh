@@ -53,25 +53,7 @@ docker run --rm \
   -v "${DEPLOY_DIR}:/data" \
   "${UPDATER_IMAGE}" || true
 
-for database_file in \
-  "${DEPLOY_DIR}/qqwry.dat" \
-  "${DEPLOY_DIR}/GeoLite2-City.mmdb"; do
-  if [ -e "${database_file}" ]; then
-    chmod 0644 "${database_file}"
-  fi
-done
-
-for metadata_file in \
-  "${DEPLOY_DIR}/qqwry.dat.sha256" \
-  "${DEPLOY_DIR}/qqwry.dat.updated_at" \
-  "${DEPLOY_DIR}/qqwry.dat.version" \
-  "${DEPLOY_DIR}/GeoLite2-City.mmdb.sha256" \
-  "${DEPLOY_DIR}/GeoLite2-City.mmdb.updated_at" \
-  "${DEPLOY_DIR}/GeoLite2-City.mmdb.version"; do
-  if [ -e "${metadata_file}" ]; then
-    chmod 0644 "${metadata_file}"
-  fi
-done
+chmod 0644 "${DEPLOY_DIR}"/{qqwry.dat,GeoLite2-City.mmdb}{,.sha256,.updated_at,.version} 2>/dev/null || true
 
 echo "Starting IPInfo stack..."
 docker compose up -d

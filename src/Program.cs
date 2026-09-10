@@ -5,10 +5,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Reflection;
-using System.Text;
 using System.Threading.RateLimiting;
-
-Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
 var version = typeof(Program).Assembly
     .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()
@@ -74,13 +71,11 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
-        await ProblemDetailsResponse.WriteAsync(
-            context.HttpContext,
-            StatusCodes.Status429TooManyRequests,
-            "https://tools.ietf.org/html/rfc6585#section-4",
-            "Too Many Requests",
-            "Rate limit exceeded. Please try again later.",
-            cancellationToken);
+        await Results.Problem(
+            type: "https://tools.ietf.org/html/rfc6585#section-4",
+            title: "Too Many Requests",
+            statusCode: StatusCodes.Status429TooManyRequests,
+            detail: "Rate limit exceeded. Please try again later.").ExecuteAsync(context.HttpContext);
     };
 
     // Global fixed-window limiter
