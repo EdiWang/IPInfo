@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "IPInfo.Tests": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:54396;http://localhost:54397"
+    }
+  }
+}
