@@ -7,7 +7,7 @@ subdirectory.
 ## Project Overview
 
 IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 location
-data from a local QQWry database file (`qqwry.dat`).
+data from local QQWry and MaxMind GeoLite2 City database files.
 
 Core behaviors:
 
@@ -19,7 +19,8 @@ Core behaviors:
   available.
 - The API supports reverse proxy scenarios with `X-Forwarded-For`.
 - The API has both global and per-client-IP fixed-window rate limits.
-- The QQWry database is loaded from disk and hot-reloaded by a hosted service.
+- Database files are loaded from disk and hot-reloaded by a hosted service.
+- In Compose, the API runs the bundled database updater on startup and daily.
 - Errors should be returned as RFC 7807-style Problem Details where practical.
 
 ## Repository Layout
@@ -53,13 +54,13 @@ Core behaviors:
 - `src/Services/ProblemDetailsResponse.cs` writes consistent
   `application/problem+json` responses for middleware-level failures.
 - `src/Models/IpLocationResult.cs` is the public response DTO.
-- `database-updater/` contains a small Docker image/script for
-  downloading and atomically replacing `qqwry.dat`.
-- `compose.yaml` runs the API and updater together.
-- `deploy-vm.sh` copies the compose file to a VM deploy directory, pulls images,
-  runs an initial database update if needed, and starts the stack.
-- `.github/workflows/` builds and pushes the API and updater Docker images to
-  Azure Container Registry on pushes to `master`.
+- `src/update.sh` downloads and atomically replaces configured database files.
+- `src/Services/IpDatabaseUpdater.cs` runs the updater in the API container.
+- `compose.yaml` runs a single API container with automatic database updates.
+- `deploy-vm.sh` migrates existing database files, prepares writable storage,
+  and starts the single-container stack.
+- `.github/workflows/` builds and pushes the API Docker image to Azure
+  Container Registry on pushes to `master`.
 
 ## Build And Run
 
@@ -144,21 +145,18 @@ Database reload polling can be configured with:
   interval and log a warning instead of breaking the hosted service.
 - `QqwryDbProvider` rejects suspiciously small files to avoid reading partially
   written databases. Keep this protection when changing reload behavior.
-- The updater writes to a temp file and uses `mv` for atomic replacement. Keep
-  that pattern; it works with the app-side reload guard.
+- The bundled updater writes to a temp file and uses `mv` for atomic
+  replacement. Keep that pattern; it works with the app-side reload guard.
 - Avoid logging secrets or full request payloads. Existing lookup logs include
   client IP, query IP, location fields, and user agent.
 
 ## Docker And Deployment Notes
 
 - `src/Dockerfile` builds the API image from the `src` context.
-- `database-updater/Dockerfile` builds the updater image from the
-  updater directory.
-- `compose.yaml` expects `/opt/docker/ip-info` on the host and mounts it to
-  `/data`.
-- The API container reads `/data/qqwry.dat` as read-only.
+- `compose.yaml` expects `/opt/docker/ip-info/data` on the host and mounts it
+  read-write at `/data` for the API container's non-root user.
 - The API container healthcheck calls `http://127.0.0.1:8080/health/ready`.
-- The updater container writes `/data/qqwry.dat` and companion metadata files
+- The API container's updater writes database files and companion metadata
   such as `.sha256`, `.version`, and `.updated_at`.
 - Do not commit real database files, generated deployment data, or registry
   credentials.
@@ -207,7 +205,6 @@ by the GitHub workflow:
 
 ```powershell
 docker build -f src\Dockerfile src
-docker build -f database-updater\Dockerfile database-updater
 ```
 
 ## Style Guidelines

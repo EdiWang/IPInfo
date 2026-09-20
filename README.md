@@ -118,6 +118,7 @@ IPv4-mapped IPv6 addresses are normalized to IPv4.
 | `RateLimiting:PerIpPerSecond` | `5` | Per-client IP requests per second |
 | `RateLimiting:GlobalPerSecond` | `10` | Global requests per second |
 | `IpDb:ReloadIntervalSeconds` | `60` | Database reload polling interval |
+| `IpDb:AutoUpdate` | `false` | Run the bundled database updater on startup and daily (enabled by Compose) |
 
 `IpDb:ReloadIntervalSeconds` must be positive. Invalid values fall back to the
 default interval and are logged as warnings.
@@ -193,8 +194,15 @@ docker run -d -p 8080:8080 -v /path/to/qqwry.dat:/data/qqwry.dat:ro ediwang/ipin
 
 ### Run with Docker Compose
 
-`compose.yaml` runs both the API and the database updater. It expects the host
-data directory at `/opt/docker/ip-info` and mounts it to `/data`.
+`compose.yaml` runs one container. The API starts the bundled updater when it
+starts and again each day at 03:00 in the host's local timezone. Database files
+are kept in `/opt/docker/ip-info/data` (or `IPINFO_DATA_DIR`) and mounted at
+`/data`. The API container runs as a non-root user, so prepare a writable data
+directory before using Compose directly:
+
+```bash
+sudo install -d -o 1654 -g 1654 /opt/docker/ip-info/data
+```
 
 ```bash
 docker compose up -d
@@ -204,13 +212,27 @@ curl http://localhost:8000/health/ready
 
 `compose.yaml` enables QQWry and MaxMind GeoLite2 City. Set
 `MAXMIND_LICENSE_KEY` in the shell or environment file before running compose so
-the updater can download `GeoLite2-City.mmdb`.
+the updater can download `GeoLite2-City.mmdb`. `QQWRY_URL` and
+`GEOLITE2_CITY_URL` can override the download sources when passed to the
+container. The updater keeps the old database if a download fails and replaces
+changed files atomically. The API hot-reloads the new files without restarting.
+
+| Updater setting | Default | Purpose |
+|----------------|---------|---------|
+| `DATABASES` | `qqwry,geolite2-city` | Databases to update, in order |
+| `SCHEDULE_TIME` | `03:00` | Daily update time in the host's local timezone |
+| `QQWRY_URL` | Latest QQWry release | Optional QQWry download URL |
+| `MAXMIND_LICENSE_KEY` | Empty | Required for GeoLite2 City unless a URL is supplied |
+| `GEOLITE2_CITY_URL` | MaxMind URL from the license key | Optional GeoLite2 City tar.gz URL |
 
 ### Deploy to a VM
 
-`deploy-vm.sh` copies `compose.yaml` into the deploy directory, pulls images,
-runs an initial database update, starts the stack, and waits for
-`/health/ready`.
+`deploy-vm.sh` copies `compose.yaml` into the deploy directory, pulls the API
+image, moves existing database files into its dedicated `data` subdirectory,
+sets the directory's ownership for the non-root API user, starts the container,
+and waits for `/health/ready`. The API performs the initial update.
+Use this script when upgrading an installation whose database files are directly
+under `/opt/docker/ip-info`.
 
 ```bash
 ./deploy-vm.sh
@@ -238,8 +260,7 @@ Tests use generated QQWry fixtures and do not require a real database file.
 - If a previously loaded database briefly disappears during hot reload polling,
   the API keeps serving from the in-memory database for a few consecutive checks
   before marking the database unavailable.
-- In Docker Compose deployments, the updater keeps database files readable by
-  the API container's non-root user.
+- In Docker Compose deployments, the API user owns the writable data directory.
 - `/health/live` stays available when the database is missing.
 - `/health/ready` returns unhealthy when any configured database is missing.
 - Lookup logs include client IP, query IP, location fields, and user agent.

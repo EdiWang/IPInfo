@@ -47,6 +47,10 @@ builder.Services.AddSingleton<IReadOnlyList<IIpLocationProvider>>(sp =>
 });
 builder.Services.AddSingleton<IpDatabaseProviderCollection>();
 builder.Services.AddHostedService<IpDatabaseWatcher>();
+if (builder.Configuration.GetValue<bool>("IpDb:AutoUpdate"))
+{
+    builder.Services.AddHostedService<IpDatabaseUpdater>();
+}
 builder.Services.AddSingleton<IpLookupService>();
 builder.Services.AddSingleton<DbAvailabilityLogState>();
 builder.Services.AddHealthChecks()
