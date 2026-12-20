@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 experiments complete, awaiting owner acceptance on `codex/ipinfo-3.0`. B1 requires explicit owner acceptance of B0 and permission to proceed.
+**Current work** — B0 accepted. B1 is authorized on `codex/ipinfo-3.0`. Stop for owner acceptance before B2.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -30,8 +30,8 @@ Examples illustrate contracts. Treat measurements and package choices as provisi
 ## 1. Scope and release constraints
 
 - Build a lightweight, open-source, self-hosted IP lookup service. Default deployment uses one container, local files and no external application database, cache or management server. Support standalone .NET hosting as well. Lookups work offline. Only explicitly enabled database acquisition needs outbound access.
-- Enable DB-IP City Lite, DB-IP ASN Lite and ip2region by default. Keep QQWry and MaxMind GeoLite2 City optional and disabled by default. The default data sources require no account or license key.
-- Keep the existing `MaxMind.GeoIP2` .NET reader for compatible MMDB files. Selecting DB-IP data does not require a MaxMind data subscription. Verify both MMDB editions in B0.
+- Enable DB-IP City Lite, DB-IP ASN Lite and ip2region by default. Keep QQWry optional and disabled by default. The default data sources require no account or license key.
+- Keep the existing `MaxMind.GeoIP2` .NET reader for compatible MMDB files. Use this library solely for the two DB-IP editions. Do not register any other MMDB data source.
 - Release as **3.0** with breaking changes on existing routes. Replace the parallel array response. No legacy API, compatibility routes or version prefix.
 - Allow any combination of enabled providers, including a single location provider. Keep the response schema constant regardless of provider count.
 - At least one location provider must be enabled. Reject an empty or ASN-only service configuration at startup. A valid configuration can start with missing files.
@@ -180,13 +180,12 @@ Return application errors as RFC 7807-style `application/problem+json`. Apply da
 | `dbip-asn-lite` | `DbIpAsnLite` | On | IPv4 and IPv6, MMDB ASN and organization | [DB-IP ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite) |
 | `ip2region` | `Ip2Region` | On | Separate IPv4 and IPv6 XDB files, location and ISP | [ip2region data](https://github.com/lionsoul2014/ip2region/tree/master/data) |
 | `qqwry` | `Qqwry` | Off | IPv4 DAT, unstructured location and auxiliary ISP text | [Existing QQWry distribution](https://github.com/metowolf/qqwry.dat/releases) |
-| `maxmind-geolite2-city` | `MaxMindGeoLite2City` | Off | IPv4 and IPv6 MMDB location | Operator-supplied file, credentials or download URL |
 
 A disabled provider incurs no downloads or loaded database instances. Do not commit real databases or bundle them in images. Keep local file reading separate from a vendor's distribution or licensing mechanism.
 
 ### Resolve geography before rendering names
 
-1. Determine the country or territory independently using DB-IP City, MaxMind City, ip2region, then QQWry. Use only trustworthy codes or verified mappings. Allow configuration overrides. A conflicting country code excludes a record from cross-source geographic completion.
+1. Determine the country or territory independently using DB-IP City, ip2region, then QQWry. Use only trustworthy codes or verified mappings. Allow configuration overrides. A conflicting country code excludes a record from cross-source geographic completion.
 2. Use the selected country code to choose the geographic priority list. Skip disabled, unsupported and unavailable providers. In a country disagreement, keep the chosen country identity consistent with the selected location. Never let the requested display language determine the winner.
 3. Ship working defaults. Permit custom global and country-specific priorities. Provider registration order is independent of precedence. The request selects a provider or uses server policy. It cannot supply a priority list.
 4. Default to `Merge`. In `Fallback`, take one coherent geographic record from the first valid provider in the applicable order. Do not fill its missing location fields from another provider. The independent country decision guides selection.
@@ -197,9 +196,9 @@ A disabled provider incurs no downloads or loaded database instances. Do not com
 
 | Rule | Highest to lowest default priority |
 |---|---|
-| Country or territory | DB-IP City, MaxMind City, ip2region, QQWry |
-| Mainland China (`CN`) geography | ip2region, DB-IP City, MaxMind City, QQWry |
-| Other geography | DB-IP City, MaxMind City, ip2region, QQWry |
+| Country or territory | DB-IP City, ip2region, QQWry |
+| Mainland China (`CN`) geography | ip2region, DB-IP City, QQWry |
+| Other geography | DB-IP City, ip2region, QQWry |
 | ISP | ip2region, QQWry |
 | ASN and organization | DB-IP ASN Lite |
 
@@ -240,7 +239,7 @@ For example, a selected 南京市 in 江苏省 can become Nanjing in Jiangsu. A 
 - Keep one executable project at `src/IPInfo.csproj` for HTTP and CLI, plus `tests/IPInfo.Tests`. Organize by responsibility. No extra deployment process or dynamic plugin loader.
 - Refactor incrementally. Reuse validated QQWry parsing, CP936 registration, applicable reader safeguards and Problem Details handling. Preserve parser fixtures for little-endian reads and 24-bit offsets. Rework the DTO, lookup orchestration, provider management, client resolution, pipeline and updater. Retire superseded components as replacements pass tests.
 - Separate provider identity, availability and address-family support from location and network capabilities. Separate acquisition and lifecycle management from lookup. Reuse a single provider read per request when XDB or DAT can supply both location and ISP.
-- Prefer memory-mapped MMDB, current in-memory QQWry reading and a read-only dictionary. Choose full XDB caching or vector-index caching after measuring both versions, reader thread safety and update peaks in B0.
+- Prefer memory-mapped MMDB, current in-memory QQWry reading and a read-only dictionary. Use Content caching for both XDB families based on B0.
 - No result cache or distributed cache in 3.0. Measure direct lookups before introducing cache complexity.
 
 Suggested directory boundaries inside `src/`:
@@ -249,7 +248,7 @@ Suggested directory boundaries inside `src/`:
 |---|---|
 | Configuration, Models | Validated options, internal records, stable HTTP DTOs |
 | Endpoints, Middleware, Networking | Routes, errors, trusted client resolution, address classification and rate partitions |
-| Providers | DB-IP, ip2region, QQWry and MaxMind adapters, shared MMDB reading |
+| Providers | DB-IP, ip2region, and QQWry adapters, shared MMDB reading |
 | Resolution, Localization, Resources | Selection, merge, provenance and offline dictionaries |
 | DatabaseManagement | Downloads, validation, metadata, version ownership, reload, rollback |
 | HealthChecks, Commands | Readiness, liveness, local IPC and CLI dispatch |
@@ -258,7 +257,7 @@ Suggested directory boundaries inside `src/`:
 
 ### Acquisition and scheduling
 
-- Use a .NET `BackgroundService` in the API container. Prefer `HttpClient`, `GZipStream`, `TarReader`, SHA-256, `System.Text.Json`, structured logs and cancellation-aware timers. Remove runtime dependency on shell download and extraction tools.
+- Use a .NET `BackgroundService` in the API container. Prefer `HttpClient`, `GZipStream`, SHA-256, `System.Text.Json`, structured logs and cancellation-aware timers. Remove runtime dependency on shell download and extraction tools.
 - Start HTTP promptly. Prefer valid local versions without waiting for remote checks. In the background load or acquire missing files, publishing providers independently as they become ready. Do not fail startup solely because an upstream is unreachable.
 - Global and per-provider controls are independent of query enablement. Disabled providers never participate. Automatically managed files and operator-managed fixed paths have different write ownership.
 - Separate permission to download from scheduling. Global denial covers all upstream checks and CLI downloads, including forced refresh. Local status and disk reads remain available.
@@ -269,7 +268,7 @@ Suggested directory boundaries inside `src/`:
 | true | false | None | Allowed for managed files |
 | false | either | None | Denied |
 
-- Check at startup and every 24 hours by default, with a configurable global interval. Download only when necessary. Compare DB-IP UTC month versions. Skip a valid current month. If the new month is unpublished, keep the local copy or try the previous month on a cold start. Use conditional HTTP or upstream version identifiers for XDB, latest release metadata for QQWry and the configured MaxMind mechanism. Fall back to hashing downloaded content when validators are unavailable.
+- Check at startup and every 24 hours by default, with a configurable global interval. Download only when necessary. Compare DB-IP UTC month versions. Skip a valid current month. If the new month is unpublished, keep the local copy or try the previous month on a cold start. Use conditional HTTP or upstream version identifiers for XDB, and latest release metadata for QQWry. Fall back to hashing downloaded content when validators are unavailable.
 - Limit concurrent updates to two by default. Prioritize location files, isolate failures per file and prevent overlapping writes to the same file.
 - Allow per-source URLs, including distinct IPv4/IPv6 XDB URLs and year-month templates. Respect standard proxy environment settings. Use approved upstreams by default. Do not publish secrets or custom download URLs in metadata responses or logs.
 
@@ -278,7 +277,6 @@ Suggested directory boundaries inside `src/`:
 | DB-IP City and ASN | Monthly single-file `.mmdb.gz`, decompress directly |
 | ip2region | Independent raw `ip2region_v4.xdb` and `ip2region_v6.xdb` |
 | QQWry | Raw `qqwry.dat` from the configured release source |
-| MaxMind City | Optional operator-managed file or configured archive, extract the expected MMDB from `.tar.gz` |
 | Built-in dictionary | Version with the application |
 
 ### Validation, activation and recovery
@@ -347,8 +345,7 @@ The following example consolidates the agreed behavior. Option names shown as de
       "DbIpCityLite": { "Enabled": true, "AutoUpdate": true },
       "DbIpAsnLite": { "Enabled": true, "AutoUpdate": true },
       "Ip2Region": { "Enabled": true, "AutoUpdate": true },
-      "Qqwry": { "Enabled": false, "AutoUpdate": false },
-      "MaxMindGeoLite2City": { "Enabled": false, "AutoUpdate": false }
+      "Qqwry": { "Enabled": false, "AutoUpdate": false }
     }
   },
   "DatabaseUpdate": {
@@ -360,11 +357,11 @@ The following example consolidates the agreed behavior. Option names shown as de
   },
   "Resolution": {
     "Mode": "Merge",
-    "DefaultPriority": ["dbip-city-lite", "maxmind-geolite2-city", "ip2region", "qqwry"],
+    "DefaultPriority": ["dbip-city-lite", "ip2region", "qqwry"],
     "CountryOverrides": {
-      "CN": ["ip2region", "dbip-city-lite", "maxmind-geolite2-city", "qqwry"]
+      "CN": ["ip2region", "dbip-city-lite", "qqwry"]
     },
-    "CountryCodePriority": ["dbip-city-lite", "maxmind-geolite2-city", "ip2region", "qqwry"],
+    "CountryCodePriority": ["dbip-city-lite", "ip2region", "qqwry"],
     "IspPriority": ["ip2region", "qqwry"]
   },
   "Localization": {
@@ -476,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B0 report ready for review. Stop before B1. No further work is authorized.
+**Authorized scope** — B1 only. Implement configuration, validation, models, capability interfaces and dependency registration. Keep new database readers out of B1.
 
 ### B0 evidence checklist
 
@@ -493,14 +490,14 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 | Batch | Deliverable | Acceptance evidence | Progress |
 |---|---|---|---|
-| B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Awaiting owner acceptance |
-| B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Pending |
-| B2 | City and ASN MMDB, both XDB families, QQWry and optional MaxMind | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Pending |
+| B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
+| B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | In progress |
+| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Pending |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Pending |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
-| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, tar, checksum, retries, concurrency and zero-network mode | Pending |
+| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Pending |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Pending |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
@@ -515,9 +512,8 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 
 ### B0 technical results — 2026-12-20
 
-**Disposition** — Experiments finished. Awaiting owner acceptance. The application remains at baseline `8fef004`. Plan commit `7596346` and this B0 record affect only `PLAN.md`. No application dependencies, deployment files or workflow settings changed. Rollback requires no service or database action. Locate this record's commit with `git log -1 --grep="Record B0"`.
+**Disposition** — Accepted. See commit `b3db65b` for the experimental evidence. The isolated harness changed no production files.
 
-**Next authorized action after acceptance** — B1 covers options binding and validation, the 16-field contract, internal source records, capability interfaces and DI. Keep the current application buildable. Start by testing the configuration matrix in section 8, explicit provider IDs, location-only versus ASN-only validation, and per-family availability. Leave provider integration to B2. No B1 work is authorized yet.
 
 #### Reproduction environment
 
@@ -588,7 +584,6 @@ The vector-index combined P95 rose to about 2.18 ms when reading a Windows-host 
 | [DB-IP City](https://db-ip.com/db/download/ip-to-city-lite) and [ASN](https://db-ip.com/db/download/ip-to-asn-lite) | Both Lite pages specify CC BY 4.0, attribution and a link on web pages using results. Include notices and downstream guidance. Public download tests establish access only. Confirm permitted unattended retrieval and usage terms before shipping scheduled downloads. |
 | [ip2region](https://github.com/lionsoul2014/ip2region) | The project [software license](https://github.com/lionsoul2014/ip2region/blob/master/LICENSE.md) offers Apache-2.0 or MIT. The tested NuGet package declares Apache-2.0. Data updates are irregular. Separate rights for the full upstream data and automated use were not established. Do not bundle the data. Resolve terms before release. |
 | [QQWry mirror](https://github.com/metowolf/qqwry.dat) | The mirror documents retrieval and version discovery. No independent grant for the underlying data was established. Keep optional, require operator rights and review any automatic source before enabling it. |
-| [GeoLite](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/) | Official download requires credentials. The provider requires deletion of obsolete databases within 30 days of a new release. Indefinite stale use and open-ended previous-version retention conflict with this obligation. Obtain an owner decision on provider-specific expiry and backup handling before enabling managed GeoLite. Never delete manually owned data. |
 | [Unicode CLDR](https://github.com/unicode-org/cldr-json/blob/main/LICENSE) and [GeoNames](https://www.geonames.org/export/) | Preserve Unicode License v3 notices. Credit GeoNames with a reference or link, document modifications and retain attribution. Pin inputs and validate derived dictionary provenance before packaging. |
 
-**Acceptance boundary** — B0 establishes reader feasibility and identifies release constraints. It does not grant redistribution rights, approve a change to retention policy or authorize B1. Resolve provider terms before affected automatic downloads or release. The remaining operational and end-to-end tests are assigned to their implementation batches.
+**Release conditions** — Resolve outstanding data terms before shipping affected automatic downloads or distributing data. The remaining operational tests belong to their implementation batches.
