@@ -1,43 +1,42 @@
 using IPInfo.Models;
 using IPInfo.Providers;
+using IPInfo.Resolution;
 using System.Net;
 
 namespace IPInfo.Services;
 
 internal sealed class IpLookupService(
-    IpDatabaseProviderCollection databases,
+    LookupResolver resolver,
+    IReadOnlyList<ILocationProvider> providers,
     DbAvailabilityLogState logState,
     ILogger<IpLookupService> logger)
 {
-    public bool Supports(IPAddress ip) => databases.Locations.Any(provider => provider.Supports(ip.AddressFamily));
-
-    public bool IsAvailable(IPAddress ip)
+    public LookupResolution Lookup(IPAddress ip)
     {
-        if (databases.HasAvailableLocation(ip.AddressFamily))
-        {
+        var resolution = resolver.ResolvePublic(ip);
+        if (resolution.Status == ResolutionStatus.Success)
             logState.MarkAvailable();
-            return true;
-        }
+        else if (resolution.Status == ResolutionStatus.Unavailable && logState.TryMarkUnavailable())
+            logger.LogError("No location database completed the lookup for {Family}.", ip.AddressFamily);
 
-        if (logState.TryMarkUnavailable())
-            logger.LogError("No location database is available for {Family}.", ip.AddressFamily);
-        return false;
+        return resolution;
     }
 
-    public IpLocationResult Lookup(IPAddress ip, ClientIpResolution? clientIp = null)
+    // Preserve the per-provider arrays until the 3.0 HTTP contract is enabled.
+    public IpLocationResult ToLegacyResult(LookupResolution resolution, IPAddress ip, ClientIpResolution? clientIp)
     {
-        var locations = LookupAll(ip);
+        var locations = providers.Select(p => resolution.Sources.First(r => r.Provider == p.Id)).ToArray();
         return new IpLocationResult
         {
             QueryIp = ip.ToString(),
             ClientIpV4 = clientIp?.IpV4?.ToString(),
             ClientIpV6 = clientIp?.IpV6?.ToString(),
-            Country = locations.Select(location => location?.Location?.UnstructuredLocation ?? location?.Location?.Country?.Original ?? string.Empty).ToArray(),
-            Area = locations.Select(location => string.Join(" ", new[]
+            Country = locations.Select(r => r.Location?.UnstructuredLocation ?? r.Location?.Country?.Original ?? string.Empty).ToArray(),
+            Area = locations.Select(r => string.Join(" ", new[]
             {
-                location?.Location?.Region?.Original, location?.Location?.City?.Original
+                r.Location?.Region?.Original, r.Location?.City?.Original
             }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct())).ToArray(),
-            Isp = locations.Select(location => location?.Network?.Isp ?? string.Empty).ToArray()
+            Isp = locations.Select(r => r.Network?.Isp ?? string.Empty).ToArray()
         };
     }
 
@@ -55,31 +54,5 @@ internal sealed class IpLookupService(
             Area = CreateEmptyValues(),
             Isp = CreateEmptyValues()
         };
-    }
-
-    private ProviderRecord?[] LookupAll(IPAddress ip)
-    {
-        var results = new ProviderRecord?[databases.Locations.Count];
-        for (var i = 0; i < databases.Locations.Count; i++)
-        {
-            var provider = databases.Locations[i];
-            if (!provider.IsAvailableFor(ip.AddressFamily))
-            {
-                continue;
-            }
-
-            try
-            {
-                results[i] = provider is ICombinedProvider combined
-                    ? combined.LookupBoth(ip)
-                    : new ProviderRecord(provider.LookupLocation(ip), null);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Configured IP database provider at index {Index} failed to resolve {Ip}.", i, ip);
-            }
-        }
-
-        return results;
     }
 }

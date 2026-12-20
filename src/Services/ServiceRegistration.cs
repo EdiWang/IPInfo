@@ -1,5 +1,6 @@
 using IPInfo.Configuration;
 using IPInfo.Providers;
+using IPInfo.Resolution;
 
 namespace IPInfo.Services;
 
@@ -15,6 +16,7 @@ internal static class ServiceRegistration
             sp.GetRequiredService<IpDatabaseProviderCollection>().All.OfType<INetworkProvider>().ToArray());
         services.AddHostedService<IpDatabaseWatcher>();
         services.AddHostedService<IpDatabaseUpdater>();
+        services.AddSingleton<LookupResolver>();
         services.AddSingleton<IpLookupService>();
         services.AddSingleton<DbAvailabilityLogState>();
         return services;

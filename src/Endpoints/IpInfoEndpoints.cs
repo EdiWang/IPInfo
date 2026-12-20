@@ -1,5 +1,6 @@
 using IPInfo.Networking;
 using IPInfo.Providers;
+using IPInfo.Resolution;
 using IPInfo.Services;
 using System.Net;
 
@@ -56,12 +57,13 @@ public static class IpInfoEndpoints
         }
 
         var lookup = services.GetRequiredService<IpLookupService>();
-        if (!lookup.Supports(address))
+        var resolution = lookup.Lookup(address);
+        if (resolution.Status == ResolutionStatus.Unsupported)
             return Results.Problem(detail: "No location provider supports this IP version.", statusCode: 422);
-        if (!lookup.IsAvailable(address)) return Unavailable();
+        if (resolution.Status != ResolutionStatus.Success) return Unavailable();
 
         var logger = services.GetRequiredService<ILogger<Program>>();
-        var result = lookup.Lookup(address, caller);
+        var result = lookup.ToLegacyResult(resolution, address, caller);
         logger.LogInformation("Lookup {ClientIp} -> {QueryIp}: {Country} {Area} {Isp} | UA: {UserAgent}",
             caller?.Address, result.QueryIp, string.Join(" | ", result.Country),
             string.Join(" | ", result.Area), string.Join(" | ", result.Isp),

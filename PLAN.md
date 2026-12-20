@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B3 accepted. B4 geographic and network resolution authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B3 accepted. B4 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B5 has not started.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -494,7 +494,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
 | B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Accepted |
-| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | In progress |
+| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Awaiting acceptance |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
@@ -510,11 +510,21 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
 
+### B4 implementation and verification
+
+- **Scope** — Plan revision `dd95cd1`. `src/Resolution/LookupResolver.cs` reads each selected provider once, keeps the original records and statuses, and resolves ISP separately from ASN and organization. `Resolve(address, provider)` restricts all reads to an enabled provider when specified. A successful geographic miss remains distinct from total geographic failure. Explicit ASN-only reads can succeed with geographic found false.
+- **Selection** — `Geography.cs` applies country, country-specific and global priorities. Fallback keeps one geographic record. Merge fills missing fields only across compatible identities and tracks camelCase field sources. Coordinates retain their precision and source as a pair. A change to a more specific identity invalidates coarser coordinates.
+- **Identity limits** — `PlaceIdentity.cs` compares region codes, exact names, provider translations and a small set of parent-scoped aliases for Zhejiang/Hangzhou, Jiangsu/Nanjing and Shandong/Jinan. Only whole country names for CN, US and JP have explicit mappings when a code is absent. Preserve unrecognized QQWry text in source records without guessing structured fields. B5 should use reviewed dictionary identities for broader coverage and keep rendering separate from selection.
+- **HTTP** — `ServiceRegistration.cs`, `IpLookupService.cs` and `IpInfoEndpoints.cs` share the resolver. HTTP still projects the original location records into legacy arrays. Provider selection, merged fields and diagnostics are available internally. Exposing them through the new contract belongs to B6.
+- **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 234/234 in both Debug and Release. `ResolutionTests.cs` includes generated MMDB/XDB files and controlled provider failures. Matching Zhejiang/Hangzhou aliases retained coordinates, conflicting Jiangsu/Nanjing and Shandong/Jinan records kept Nanjing without Jinan coordinates, and an explicit ASN lookup made zero geographic reads.
+- **Manual checks** — Docker build from src succeeded. An offline Linux container loaded five generated read-only files. Self, IPv4, IPv6, loopback, metadata and both health endpoints succeeded. Legacy arrays retained separate source values, including empty QQWry entries for IPv6.
+- **Rollback** — Revert the B4 implementation commit to restore B3 lookup behavior. No data migration, deployment or external publication occurred. Record the commit hash at acceptance.
+
 ### B3 implementation and verification
 
 - **Scope** — Plan revision `ba5ea12`. `src/Networking` accepts bare IPv4 and IPv6 literals, rejects legacy abbreviated or octal IPv4, ports, brackets and zone IDs, and normalizes mapped addresses before classification. Use the [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml) and [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml) special-purpose registries when reviewing the local tables. Globally reachable exceptions take priority over parent ranges. Teredo, 6to4 and unallocated IPv6 space are treated as reserved.
 - **Caller** — `Program.cs` and `ClientIpResolver` resolve the caller once before rate limiting. The application owns X-Forwarded-For parsing and disables automatic framework forwarding. In Trusted mode an empty or invalid hop stops traversal. Configure actual peers before deploying behind a proxy. See README.md for settings.
-- **HTTP** — `IpInfoEndpoints` and `IpLookupService` support both families for self and explicit queries. Removed the global database gate. Special addresses bypass readers and use empty legacy arrays. Family support and availability determine 422 and 503 for public targets. B4 selection and merging, B6 response fields including ipType and found, and B10 readiness, logging and IPv6 prefix limiting remain pending.
+- **HTTP** — `IpInfoEndpoints` and `IpLookupService` support both families for self and explicit queries. Removed the global database gate. Special addresses bypass readers and use empty legacy arrays. Family support and availability determine 422 and 503 for public targets.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 208/208. Tests cover address boundaries and exceptions, strict parsing, mapped networks, multi-line proxy chains, trust limits, rate keys, offline special addresses and IPv6-only data.
 - **Manual checks** — Docker build from src passed. Offline Linux containers with generated QQWry and IPv6 XDB fixtures and automatic framework forwarding enabled at the host returned 127.0.0.1 by default and in Disabled mode, 1.1.1.8 with the configured trusted chain and 8.8.8.8 in TrustAll. Mapped IPv4, IPv6, loopback, metadata and liveness returned 200. Abbreviated IPv4 returned 400. With the IPv4 XDB intentionally missing, readiness still returned 503 under the current all-files policy.
 - **Rollback** — Revert accepted implementation `17d3f64` to restore B2. This also restores unrestricted forwarding and IPv4-only HTTP location queries. No operator files or deployments changed.
