@@ -1,16 +1,16 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 technical verification on `codex/ipinfo-3.0`. B1 requires explicit owner acceptance of B0 and permission to proceed.
+**Current work** — B0 experiments complete, awaiting owner acceptance on `codex/ipinfo-3.0`. B1 requires explicit owner acceptance of B0 and permission to proceed.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
 ## Start here
 
-This document defines the target behavior and the work remaining. Read the repository instructions in `AGENTS.md`, check `git status --short --branch` and the latest commits, then consult the progress table in section 12. Continue only the authorized batch. Preserve unrelated changes. Use PowerShell on Windows and .NET 10. Keep experiments and downloaded files outside the checkout. Do not introduce a JVM dependency.
+This document defines the target behavior and the work remaining. Read the repository instructions in `AGENTS.md`, check `git status --short --branch` and the latest commits, then consult the progress table in section 12. Continue only the authorized batch. Preserve unrelated changes. Use PowerShell on Windows and .NET 10. Keep experiments and downloaded files outside the checkout. Use the existing .NET stack for production components.
 
 The current application lives in `src`. Inspect `Program.cs`, `Endpoints/IpInfoEndpoints.cs`, `Models/IpLocationResult.cs`, `Services/IpDatabaseProviderOptions.cs`, `Services/IpLookupService.cs` and `Services/IpDatabaseProviderCollection.cs` for the existing contracts and wiring. File loading and update behavior live under `src/Services` and `src/update.sh`. Deployment starts at `compose.yaml`, `src/Dockerfile` and `.github/workflows/api-docker-image.yml`. Use `tests/IPInfo.Tests` for regression coverage. Some repository guidance describes 2.x behavior that 3.0 deliberately replaces, including route payloads, address support, proxy trust, readiness and reloads. Follow the 3.0 requirements for those changes.
 
-Examples illustrate contracts. Treat measurements and package choices as provisional until verified. Update the current state and remaining work in place so a new contributor can resume without conversation history.
+Examples illustrate contracts. Treat measurements and package choices as provisional until verified. Update the current state and remaining work in place so a new contributor can resume from this file alone.
 
 ## Contents
 
@@ -441,7 +441,7 @@ Readiness examples:
 | Concurrent activation | Zero lookup failures attributable to switching |
 | Sustained operation | No continuing abnormal memory growth |
 
-Compare random and repeated targets, IPv4 and IPv6, plain standard and detailed JSON, English and Chinese, normal operation and update peaks. Measure mapped pages, container memory and managed allocations separately where possible. Report cold-start downloads separately from local-file startup.
+Compare random and repeated targets, IPv4 and IPv6, standard and detailed JSON, English and Chinese, normal operation and update peaks. Measure mapped pages, container memory and managed allocations separately where possible. Report cold-start downloads separately from local-file startup.
 
 ### Verification commands for implementation batches
 
@@ -476,7 +476,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B0 only. Keep production code and deployment files unchanged. Report results and stop before B1.
+**Authorized scope** — B0 report ready for review. Stop before B1. No further work is authorized.
 
 ### B0 evidence checklist
 
@@ -485,7 +485,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 - Compare representative known-location residential, carrier, enterprise and hosting addresses across regions. Report missing fields and provider conflicts separately from verified accuracy. Separate anycast examples from ground truth.
 - Identify authorized sources for the built-in country, continent and China administrative dictionary. Measure coverage, aliases, duplicate names and subdivision-code mapping. Verify data attribution, redistribution and automated acquisition terms for every provider.
 - Exercise Windows and Linux version publication, reader draining, recovery from interrupted activation, local IPC permissions and communication in a non-root Linux container.
-- Record memory peaks, baseline latency, unresolved risks and recommended reader choices. Keep test data outside tracked files. B0 is complete only after reporting evidence and resolving any blockers with the owner.
+- Record memory peaks, baseline latency, unresolved risks and recommended reader choices. Keep test data outside tracked files. Flag unresolved source conditions for owner review.
 
 ### Implementation sequence
 
@@ -493,7 +493,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 | Batch | Deliverable | Acceptance evidence | Progress |
 |---|---|---|---|
-| B0 | Technical feasibility and risks | Evidence checklist above, licenses and open risks reviewed, no production changes | Pending |
+| B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Awaiting owner acceptance |
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Pending |
 | B2 | City and ASN MMDB, both XDB families, QQWry and optional MaxMind | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Pending |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Pending |
@@ -511,6 +511,84 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 ### Record for every batch
 
-Maintain a concise technical record for each batch. Keep current facts and outstanding issues, without conversation transcripts or superseded alternatives. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
 
-_No batch records yet._
+### B0 technical results — 2026-12-20
+
+**Disposition** — Experiments finished. Awaiting owner acceptance. The application remains at baseline `8fef004`. Plan commit `7596346` and this B0 record affect only `PLAN.md`. No application dependencies, deployment files or workflow settings changed. Rollback requires no service or database action. Locate this record's commit with `git log -1 --grep="Record B0"`.
+
+**Next authorized action after acceptance** — B1 covers options binding and validation, the 16-field contract, internal source records, capability interfaces and DI. Keep the current application buildable. Start by testing the configuration matrix in section 8, explicit provider IDs, location-only versus ASN-only validation, and per-family availability. Leave provider integration to B2. No B1 work is authorized yet.
+
+#### Reproduction environment
+
+An isolated net10.0 Release console harness used SDK 11.0.101, .NET runtime 10.0.16, `MaxMind.GeoIP2` 6.2.0 with `MaxMind.Db` 5.3.0, and [IP2Region.Net 3.0.2](https://www.nuget.org/packages/IP2Region.Net/3.0.2). Windows x64 and Docker Desktop Linux AMD64 used the same assemblies. Linux ran in `mcr.microsoft.com/dotnet/aspnet:10.0` as UID 1654 with networking disabled, a two-CPU quota and 2 GiB memory limit for the benchmarks. Copy input files to container-local storage before timing. The harness and datasets are disposable, outside Git. Recreate them from this procedure using fresh snapshots. Do not rely on a previous machine's temporary directory.
+
+#### Acquisition and reader compatibility
+
+| File | Installed bytes | Version and verification |
+|---|---:|---|
+| DB-IP City Lite | 125,263,009 | 2026-12-01, decompressed SHA-1 `a7403d07372b8165fa2012ad9fb8ef6aea0b4a1e` |
+| DB-IP ASN Lite | 9,732,632 | 2026-12-01, decompressed SHA-1 `3676b2c5b9f79112809a7338ad95c38186782224` |
+| ip2region IPv4 | 11,123,930 | XDB v3, 2026-12-17, Git blob `f7b3b531f4b59f0e70b28020971d38e00cc67028` |
+| ip2region IPv6 | 37,283,723 | XDB v3, 2026-12-17, Git blob `a65bdc5ab95f9eb03b58e61462a52a47bea2eaaa` |
+
+- Anonymous HTTPS GET of `https://download.db-ip.com/free/dbip-{city|asn}-lite-2026-12.mmdb.gz` returned gzip files of 59,488,534 and 5,282,796 bytes. Both decompressed files matched the publishers' SHA-1 values. Compare on the correct representation and retain SHA-256 locally. Both had ETag and Last-Modified headers.
+- `DatabaseReader` with `FileAccessMode.MemoryMapped` read both families using `TryCity` and `TryAsn`. Actual metadata types were `DBIP-City-Lite` and `DBIP-ASN-Lite (compat=GeoLite2-ASN)`. Validate the ASN compatibility suffix when checking types. 8.8.8.8 yielded Mountain View / 15169 / Google LLC. 2400:3200::1 yielded Hangzhou / 37963.
+- Fetch `data/ip2region_v4.xdb` and `data/ip2region_v6.xdb` from the upstream repository. Both local Git blob identifiers matched the [data directory](https://github.com/lionsoul2014/ip2region/tree/master/data). Both raw endpoints returned 304 with zero payload on `If-None-Match`. Check family and format in the header. The reader returned five pipe-separated fields in country, region, city, ISP, country-code order.
+
+#### Coverage and conflicts
+
+Compare each provider against external references without contacting the sampled hosts. Store aggregates only. The sample contained 455 observations (453 distinct addresses), 281 IPv4 and 174 IPv6. It is a convenience sample with overlapping networks and two repeated addresses. It cannot establish worldwide accuracy.
+
+1. Take the first 100 connected probes per country from the [RIPE Atlas public probe API](https://atlas.ripe.net/api/v2/probes/) with `country_code` US, DE and CN, `status=1` and `page_size=100`. Retain public probes with geometry and global addresses, counting each available family. This yielded 375 observations (150 US, 106 DE, 119 CN). Tags included 109 home, 21 office, 22 datacentre and only one explicit ISP observation. Carrier and mobile coverage needs broader sampling before accuracy claims.
+2. From the [AWS published ranges](https://docs.aws.amazon.com/vpc/latest/userguide/aws-ip-ranges.html) dated 2026-12-20, use the second address of the first ten EC2 prefixes per family for us-west-2, ap-northeast-1, eu-central-1 and ap-southeast-2 with matching network border group. Use longest-prefix matching against the [AWS geolocation feed](https://ip-ranges.amazonaws.com/geo-ip-feed.csv), since a region alone can misidentify a local zone.
+
+| Metric | Atlas (375) | AWS (80) | Total (455) |
+|---|---:|---:|---:|
+| DB-IP city present | 375 | 80 | 455 |
+| ip2region city present after placeholder cleaning | 336 | 79 | 415 |
+| ip2region ISP present | 268 | 78 | 346 |
+| DB-IP ASN present | 371 | 72 | 443 |
+| DB-IP country matches reference | 357 | 78 | 435 |
+| ip2region country matches reference | 361 | 76 | 437 |
+| Country disagreement between providers | 18 | 6 | 24 |
+
+DB-IP coordinates were present in all observations. Median distance to Atlas probe coordinates was 11.0 km, with 238/375 within 50 km. Atlas coordinates are approximate. DB-IP ASN matched Atlas in 360/375 observations. AWS literal city labels matched in 37/80 DB-IP and 58/80 ip2region results. Frankfurt vs Frankfurt am Main and Tokyo vs Shibuya City illustrate alias and administrative-level differences. These counts measure literal equality only.
+
+Separate DNS examples are conflict fixtures, excluded from the reference sample. 114.114.114.114 yielded Jinan versus 南京市, 168.95.1.1 yielded TW versus CN, and 2001:4860:4860::8888 yielded Montreal versus Miami. Do not use anycast addresses as fixed location truth.
+
+#### Localization evidence
+
+- DB-IP returned Chinese country names in 455/455 observations, Chinese subdivision and city names in 0/455, and native subdivision ISO codes in 0/455. Keep the offline dictionary and nullable `regionCode`.
+- [Unicode CLDR territory names](https://github.com/unicode-org/cldr-json/tree/main/cldr-json/cldr-localenames-full/main) in English and Simplified Chinese covered 250/252 GeoNames countryInfo identifiers, excluding historical AN and CS. All seven continent labels were present. [CLDR subdivision files](https://github.com/unicode-org/cldr/tree/main/common/subdivisions) contained 34 CN entries in each language. Country-scoped exact English matching returned a unique candidate for 415/455 DB-IP observations. Verify current ISO status and administrative level separately. Unmatched or ambiguous examples such as State of Berlin and Zurich require reviewed aliases or null.
+- [GeoNames CN.zip](https://download.geonames.org/export/dump/) contained 31 ADM1 and 360 ADM2 rows with Chinese aliases. 349 ADM2 rows matched a simple administrative-suffix check. A province-scoped Chinese alias lookup with municipality handling matched 33/35 distinct CN-coded XDB region/city pairs. The two unmatched pairs involved 香港岛 and 九龙 under 香港特别行政区. Do not force them into mainland mappings. B5 must curate English forms such as Nanjing vs Nanjing Shi, verify ambiguous names and check actual coverage against a pinned version.
+
+#### Concurrency and resource measurements
+
+Use one searcher per address family. Precompute sequential answers for all 455 observations. Compare 100,000 cyclic parallel queries with up to eight workers against those answers per platform and mode.
+
+- **Use Content for XDB in B2.** Shared `CachePolicy.Content` returned zero mismatches on Windows and Linux. Shared unsynchronized `CachePolicy.VectorIndex` threw `ArgumentOutOfRangeException` on both platforms. The Windows stack included `FileCacheStrategy.GetData` and buffered stream reads. A single lock across vector lookups eliminated failures in the rerun. Never rely on an untested shared file cursor. Add a regression test for the pinned client.
+- Warm 3,000 iterations then time 30,000 serial cyclic lookups per case with Stopwatch. Combined means a single family-specific XDB search plus both MMDB lookups. Figures below are from a container-local Linux run, in microseconds. They exclude HTTP, fusion, localization, JSON and deployment overhead.
+
+| Mode | XDB P50 / P95 / P99 | Combined P50 / P95 / P99 | Process peak RSS |
+|---|---|---|---:|
+| Content | 0.4 / 1.1 / 1.5 | 15.4 / 22.0 / 44.8 | 176 MiB |
+| VectorIndex, serialized concurrency test | 6.0 / 17.6 / 30.2 | 20.6 / 37.3 / 60.3 | 133 MiB |
+
+The vector-index combined P95 rose to about 2.18 ms when reading a Windows-host bind mount through Docker Desktop. Storage placement materially affects comparisons. These measurements do not certify the B12 HTTP targets.
+
+- **Activation experiment** — Four concurrent readers queried 8.8.8.8 and 2400:3200::1 while four distinct copies of the same City file were preloaded and published. Replace a temporary pointer by same-directory rename, switch the active reader under a short lock, wait for its predecessor's references to drain and then dispose. Old reads overlapped all four switches on each OS. The warmed run with both XDB generations resident completed 17,094 paired reads on Windows and 21,384 on Linux with zero failures. Windows process peak was 154 MiB and Linux 308 MiB. Linux cgroup peak was 702,357,504 bytes including temporary copies and filesystem cache. Measure actual steady-state and update peaks separately in B12.
+- **Recovery experiment** — An incomplete temporary pointer left the active file usable. Truncating the active copy after disposal triggered a reader failure and the previous copy opened successfully. This tested primitives with identical snapshots. Full process-kill recovery, different data versions, concurrent XDB retirement and production JSON metadata repair remain B8 tests.
+- **IPC experiment** — Parent and child .NET processes exchanged a request and response through `NamedPipeServerStream` with `CurrentUserOnly` and `NamedPipeClientStream` on Windows and Linux as the non-root container user. Prefer this shared API. Verify differing identities, socket permissions, competing CLI requests and actual `docker exec` behavior in B9.
+
+#### Source conditions and items for owner review
+
+| Source | Evidence and action before use |
+|---|---|
+| [DB-IP City](https://db-ip.com/db/download/ip-to-city-lite) and [ASN](https://db-ip.com/db/download/ip-to-asn-lite) | Both Lite pages specify CC BY 4.0, attribution and a link on web pages using results. Include notices and downstream guidance. Public download tests establish access only. Confirm permitted unattended retrieval and usage terms before shipping scheduled downloads. |
+| [ip2region](https://github.com/lionsoul2014/ip2region) | The project [software license](https://github.com/lionsoul2014/ip2region/blob/master/LICENSE.md) offers Apache-2.0 or MIT. The tested NuGet package declares Apache-2.0. Data updates are irregular. Separate rights for the full upstream data and automated use were not established. Do not bundle the data. Resolve terms before release. |
+| [QQWry mirror](https://github.com/metowolf/qqwry.dat) | The mirror documents retrieval and version discovery. No independent grant for the underlying data was established. Keep optional, require operator rights and review any automatic source before enabling it. |
+| [GeoLite](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/) | Official download requires credentials. The provider requires deletion of obsolete databases within 30 days of a new release. Indefinite stale use and open-ended previous-version retention conflict with this obligation. Obtain an owner decision on provider-specific expiry and backup handling before enabling managed GeoLite. Never delete manually owned data. |
+| [Unicode CLDR](https://github.com/unicode-org/cldr-json/blob/main/LICENSE) and [GeoNames](https://www.geonames.org/export/) | Preserve Unicode License v3 notices. Credit GeoNames with a reference or link, document modifications and retain attribution. Pin inputs and validate derived dictionary provenance before packaging. |
+
+**Acceptance boundary** — B0 establishes reader feasibility and identifies release constraints. It does not grant redistribution rights, approve a change to retention policy or authorize B1. Resolve provider terms before affected automatic downloads or release. The remaining operational and end-to-end tests are assigned to their implementation batches.
