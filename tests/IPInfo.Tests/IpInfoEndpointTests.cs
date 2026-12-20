@@ -1,5 +1,3 @@
-using IPInfo.Services;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
@@ -11,10 +9,12 @@ namespace IPInfo.Tests;
 public sealed class IpInfoEndpointTests
 {
     [Fact]
-    public async Task NoConfiguredReader_StartsButCannotServeLocations()
+    public async Task EmptyDataDirectory_StartsButCannotServeLocations()
     {
+        using var files = new ReaderFixtures();
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("DatabaseUpdate:Enabled", "false"));
+            builder.UseSetting("DatabaseUpdate:Enabled", "false")
+                .UseSetting("IpDatabases:DataDirectory", files.Root));
         using var client = factory.CreateClient();
         using var live = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
         using var ready = await client.GetAsync("/health/ready", TestContext.Current.CancellationToken);
@@ -61,15 +61,13 @@ public sealed class IpInfoEndpointTests
     {
         using var firstFile = TestQqwryDatabase.WriteTempFile(
             TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
-        using var secondFile = TestQqwryDatabase.WriteTempFile(
-            TestQqwryDatabase.CreateNormalDb("United States 2", "Provider 2", padToProviderMinimum: true));
+        using var files = new ReaderFixtures();
+        var xdb = files.Write("ipv4.xdb", ReaderFixtures.Xdb(4, "Example|Region|City|Provider 2|US"));
         using var factory = CreateFactory(firstFile.Path).WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-                services.AddSingleton<IReadOnlyList<IIpLocationProvider>>(
-                [
-                    new QqwryDbProvider(firstFile.Path, NullLogger<QqwryDbProvider>.Instance),
-                    new QqwryDbProvider(secondFile.Path, NullLogger<QqwryDbProvider>.Instance)
-                ])));
+        {
+            builder.UseSetting("IpDatabases:Providers:Ip2Region:Enabled", "true");
+            builder.UseSetting("IpDatabases:Providers:Ip2Region:IPv4Path", xdb);
+        });
         using var client = factory.CreateClient();
 
         var result = await client.GetFromJsonAsync<IpLocationResponse>(
@@ -78,9 +76,9 @@ public sealed class IpInfoEndpointTests
 
         Assert.NotNull(result);
         Assert.Equal("1.1.1.8", result.QueryIp);
-        Assert.Equal(["United States", "United States 2"], result.Country);
-        Assert.Equal([string.Empty, string.Empty], result.Area);
-        Assert.Equal(["Google LLC", "Provider 2"], result.Isp);
+        Assert.Equal(["Example", "United States"], result.Country);
+        Assert.Equal(["Region City", string.Empty], result.Area);
+        Assert.Equal(["Provider 2", "Google LLC"], result.Isp);
     }
 
     [Fact]
@@ -259,6 +257,9 @@ public sealed class IpInfoEndpointTests
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
+                builder.UseSetting("IpDatabases:Providers:DbIpCityLite:Enabled", "false");
+                builder.UseSetting("IpDatabases:Providers:DbIpAsnLite:Enabled", "false");
+                builder.UseSetting("IpDatabases:Providers:Ip2Region:Enabled", "false");
                 builder.UseSetting("IpDatabases:Providers:Qqwry:Enabled", "true");
                 builder.UseSetting("IpDatabases:Providers:Qqwry:Path", dbPath);
                 builder.UseSetting("DatabaseUpdate:Enabled", "false");

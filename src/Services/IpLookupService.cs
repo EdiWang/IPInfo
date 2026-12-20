@@ -16,8 +16,11 @@ internal sealed class IpLookupService(
             QueryIp = ip.ToString(),
             ClientIpV4 = clientIp?.IpV4?.ToString(),
             ClientIpV6 = clientIp?.IpV6?.ToString(),
-            Country = locations.Select(location => location?.Location?.UnstructuredLocation ?? string.Empty).ToArray(),
-            Area = CreateEmptyValues(),
+            Country = locations.Select(location => location?.Location?.UnstructuredLocation ?? location?.Location?.Country?.Original ?? string.Empty).ToArray(),
+            Area = locations.Select(location => string.Join(" ", new[]
+            {
+                location?.Location?.Region?.Original, location?.Location?.City?.Original
+            }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct())).ToArray(),
             Isp = locations.Select(location => location?.Network?.Isp ?? string.Empty).ToArray()
         };
     }
@@ -37,10 +40,10 @@ internal sealed class IpLookupService(
 
     private ProviderRecord?[] LookupAll(IPAddress ip)
     {
-        var results = new ProviderRecord?[databases.Count];
-        for (var i = 0; i < databases.Providers.Count; i++)
+        var results = new ProviderRecord?[databases.Locations.Count];
+        for (var i = 0; i < databases.Locations.Count; i++)
         {
-            var provider = databases.Providers[i];
+            var provider = databases.Locations[i];
             if (!provider.IsAvailableFor(ip.AddressFamily))
             {
                 continue;
@@ -48,7 +51,9 @@ internal sealed class IpLookupService(
 
             try
             {
-                results[i] = provider.LookupBoth(ip);
+                results[i] = provider is ICombinedProvider combined
+                    ? combined.LookupBoth(ip)
+                    : new ProviderRecord(provider.LookupLocation(ip), null);
             }
             catch (Exception ex)
             {
@@ -61,6 +66,6 @@ internal sealed class IpLookupService(
 
     private string[] CreateEmptyValues()
     {
-        return Enumerable.Repeat(string.Empty, databases.Count).ToArray();
+        return Enumerable.Repeat(string.Empty, databases.Locations.Count).ToArray();
     }
 }

@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 and B1 accepted. B2 reader integration authorized on `codex/ipinfo-3.0`. Stop for owner acceptance before B3.
+**Current work** — B0 and B1 accepted. B2 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B3 has not started.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B2 only. Implement and verify local readers, family support, placeholder handling and disposal. No B3 address processing yet.
+**Authorized scope** — Stop after B2. Wait for owner acceptance and authorization before starting B3.
 
 ### B0 evidence checklist
 
@@ -492,7 +492,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 |---|---|---|---|
 | B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
-| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | In progress |
+| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Awaiting acceptance |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Pending |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
@@ -510,15 +510,22 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
 
+### B2 implementation and verification
+
+- **Scope** — Plan revision `29af626`. In `src/Providers`, DB-IP City Lite and ASN Lite use separate memory-mapped readers. Both require dual-stack MMDB v2. The tested ASN product identifies itself as `DBIP-ASN-Lite (compat=GeoLite2-ASN)`. The pinned decoder cannot query the bare `DBIP-ASN-Lite` type. Reject incompatible files independently. ip2region uses IP2Region.Net 3.0.2 in Content mode with separate IPv4 and IPv6 XDB v3 readers. QQWry remains optional and IPv4-only.
+- **Ownership** — `src/Services` shares readers across capabilities and disposes them at shutdown. DAT and XDB return location and ISP together. ASN cannot satisfy a location request. Each new reader loads a fixed file or its directory's metadata.json currentFile. Restart after replacing these files. Only QQWry has polling and Compose updates at this stage.
+- **Automated checks** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 91/91. Generated fixtures in `tests/IPInfo.Tests` cover hits, misses, incorrect products and families, corruption, placeholders, coordinates, concurrent access, disposal and partial availability.
+- **Real files** — Windows and offline Linux AMD64 each completed 100,000 combined lookups over eight addresses with zero differences from serial results. Files could be reopened exclusively after disposal. For 2400:3200::1 the readers returned Hangzhou, 杭州市 and ASN 37963. Sources can disagree. For 114.114.114.114 they returned Jinan and 南京市. Source selection belongs to B4.
+- **HTTP checks** — `docker build -f src/Dockerfile src` succeeded. An offline container with four read-only files served /, /ip/8.8.8.8, /ip/223.5.5.5, /db-info and both health checks. Metadata listed four filenames without directories. The HTTP API still uses IPv4 location arrays through B5. Public ASN output belongs to B6. Keep this intermediate build behind a trusted proxy due to legacy forwarded-header handling and query logging.
+- **Rollback** — Revert the B2 implementation commit to restore the B1 QQWry-only runtime. No database migration, deployment or data distribution occurred. Record the implementation hash at acceptance.
+
 ### B1 implementation and verification
 
 **Scope** — Plan revision `b693a0a`. Accepted implementation `4649df4`. The only geographic sources in the catalog are DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network information. The two DB-IP editions share the MMDB reader dependency. No separate vendor city provider, credential flow or archive updater is registered.
 
 - `src/Configuration` binds and validates the eight configuration sections, including provider paths, priorities, proxy and rate settings, readiness and update permissions. Noncritical language and scheduling errors fall back with a warning. Indexed provider settings are rejected.
 - `src/Providers` describes capabilities, physical files and supported address families. `src/Services/ServiceRegistration.cs` registers shared instances. The existing QQWry reader exposes both capabilities in a single read. `src/Models/IpLookupResponse.cs` defines 16 standard and four additional detailed properties.
-- **Intermediate runtime** — Only QQWry has a connected reader. The default catalog has no active readers until B2. Enable `IpDatabases__Providers__Qqwry__Enabled=true` and supply `IpDatabases__Providers__Qqwry__Path` for a local query. Compose currently selects QQWry to keep this milestone usable. Existing array responses remain through B5. Forwarded-header trust and query logging still follow the old pipeline until the networking and operations batches. Do not expose this intermediate build directly to untrusted traffic.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 69/69. Tests include defaults, overrides, rejection of obsolete provider settings, path collisions, capability sharing, HTTP regression coverage and standard/detailed JSON serialization. Docker build from `src` and Compose validation passed. Offline Linux AMD64 runs as UID 1654 returned live 200 and ready 503 with no files. Read-only QQWry fixture runs returned 200 for both health endpoints, self lookup, explicit lookup and metadata. Invalid provider configuration failed startup. The temporary QQWry shell updater installed and then skipped identical mock content. Verified that both Docker and .NET publish exclude local development settings.
-- **B2 scope** — B2 connects the two DB-IP readers and the two XDB families, using the B0 evidence below. Keep ASN independent of location, distinguish unsupported families from unavailable files and verify database identity before accepting a file. Keep the HTTP contract change in B6 and native updating in B7. No live data, new package or deployment is required to review B1.
 - **Rollback** — Revert the B1 implementation commit to restore the prior application snapshot. That snapshot predates the provider removal and development-settings exclusion. Do not deploy it without reviewing those differences. No operator data migration occurred.
 
 ### B0 technical results — 2026-12-20

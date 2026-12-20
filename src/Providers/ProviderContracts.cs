@@ -1,3 +1,4 @@
+using IPInfo.Services;
 using System.Net;
 using System.Net.Sockets;
 
@@ -8,6 +9,7 @@ internal interface IDatabaseProvider
     string Id { get; }
     bool Supports(AddressFamily family);
     bool IsAvailableFor(AddressFamily family);
+    IReadOnlyList<DbFileInfo> GetFileInfos();
 }
 
 internal interface ILocationProvider : IDatabaseProvider

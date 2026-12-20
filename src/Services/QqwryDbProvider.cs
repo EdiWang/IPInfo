@@ -4,7 +4,7 @@ using System.Net.Sockets;
 
 namespace IPInfo.Services;
 
-internal sealed class QqwryDbProvider : IIpLocationProvider
+internal sealed class QqwryDbProvider : ICombinedProvider
 {
     private enum DbFileState
     {
@@ -44,23 +44,26 @@ internal sealed class QqwryDbProvider : IIpLocationProvider
         return db.Query(ip);
     }
 
-    public DbFileInfo GetFileInfo()
+    public IReadOnlyList<DbFileInfo> GetFileInfos()
     {
         var fi = new FileInfo(_path);
-        return new DbFileInfo(
+        return [new DbFileInfo(
             Path: _path,
             SizeBytes: fi.Exists ? fi.Length : 0,
             LastUpdatedUtc: _lastWriteTime,
             IsAvailable: IsAvailable
-        );
+        )];
     }
 
     public ProviderRecord LookupBoth(IPAddress address)
     {
+        if (!Supports(address.AddressFamily))
+            throw new NotSupportedException("QQWry only supports IPv4.");
+
         var location = Query(address);
         return new ProviderRecord(
-            new LocationRecord { UnstructuredLocation = location.Country },
-            new NetworkRecord(Isp: location.Area));
+            location.Country.Length == 0 ? null : new LocationRecord { UnstructuredLocation = location.Country },
+            location.Area.Length == 0 ? null : new NetworkRecord(Isp: location.Area));
     }
 
     internal void TryReload()
@@ -99,8 +102,6 @@ internal sealed class QqwryDbProvider : IIpLocationProvider
 
         TryLoad(initialLoad: false);
     }
-
-    void IIpLocationProvider.TryReload() => TryReload();
 
     private void TryLoad(bool initialLoad)
     {

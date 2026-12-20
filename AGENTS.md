@@ -7,7 +7,7 @@ subdirectory.
 ## Project Overview
 
 IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 location
-data from a local QQWry database. See PLAN.md for the 3.0 target and batch status.
+data from DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network data internally. See PLAN.md for the 3.0 target and batch status.
 
 Core behaviors:
 
@@ -15,11 +15,11 @@ Core behaviors:
 - `GET /ip/{ipV4}` resolves a specific IPv4 address.
 - `GET /db-info` returns metadata for the configured database file.
 - `GET /health/live` reports process liveness.
-- `GET /health/ready` reports readiness and requires the QQWry database to be
+- `GET /health/ready` reports readiness and requires all enabled files to be
   available.
 - The API supports reverse proxy scenarios with `X-Forwarded-For`.
 - The API has both global and per-client-IP fixed-window rate limits.
-- Database files are loaded from disk and hot-reloaded by a hosted service.
+- All readers load local files. Only QQWry supports hot reload at present.
 - In Compose, the API runs the bundled database updater on startup and daily.
 - Errors should be returned as RFC 7807-style Problem Details where practical.
 
@@ -50,7 +50,7 @@ Core behaviors:
 - `src/Services/DbAvailabilityLogState.cs` prevents repeated per-request error
   logs while the database is unavailable.
 - `src/Services/QqwryDbHealthCheck.cs` implements the readiness dependency
-  check for the QQWry database.
+  check for enabled databases.
 - `src/Services/ProblemDetailsResponse.cs` writes consistent
   `application/problem+json` responses for middleware-level failures.
 - `src/Models/IpLocationResult.cs` is the public response DTO.
@@ -79,7 +79,7 @@ dotnet run
 The app targets `net10.0`. Do not downgrade the target framework or Docker base
 images unless the user explicitly asks for that migration.
 
-For B1, enable QQWry to run local queries. With no explicit file path the reader uses:
+See README.md for the default MMDB and XDB paths. For QQWry-only runs, disable the three default providers and enable QQWry. With no explicit file path the reader uses:
 
 ```text
 /data/qqwry.dat
@@ -117,7 +117,7 @@ Database reload polling can be configured with:
 - `IpLocationResult.Area` is currently returned as an empty string, while the
   QQWry second location string is exposed as `Isp`. Do not "clean this up"
   casually; it is part of the current response shape shown in `README.md`.
-- The service is IPv4-only today. If IPv6 support is added, update validation,
+- Public location queries are IPv4-only today. If IPv6 support is added, update validation,
   `ResolveClientIpV4`, service naming, README examples, and tests/docs together.
 - Keep `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` because
   QQWry strings require CP936/GBK decoding.
@@ -133,8 +133,8 @@ Database reload polling can be configured with:
   Preserve this behavior unless changing proxy trust semantics deliberately.
 - Keep client IP resolution centralized in `ClientIpResolver`; do not duplicate
   X-Forwarded-For parsing in `Program.cs` or endpoint handlers.
-- The database availability middleware returns `503` when `qqwry.dat` is absent
-  or unavailable. Do not let missing database files become unhandled exceptions
+- The database availability middleware returns `503` when no IPv4 location
+  provider is available. Do not let missing database files become unhandled exceptions
   for normal API requests.
 - Health endpoints must bypass the database availability middleware so
   `/health/live` and `/health/ready` can report their own health status.

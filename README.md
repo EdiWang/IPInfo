@@ -1,11 +1,12 @@
 # IPInfo
 
-A lightweight ASP.NET Core minimal API that resolves IPv4 geolocation information using a local QQWry file.
+IPInfo is an ASP.NET Core Minimal API for offline IP geolocation.
 
-This development snapshot contains the 3.0 configuration and model foundations.
-Only QQWry is connected to the current HTTP handlers. Enable it explicitly for
-local testing. The [implementation plan](PLAN.md) describes the target API and
-provider integration. The current forwarded-header behavior still assumes an
+The 3.0 development branch reads local DB-IP City Lite, DB-IP ASN Lite and
+ip2region files for IPv4 and IPv6. Optional QQWry supports IPv4. HTTP location
+queries still use the IPv4 array response shown below. ASN is available only
+to internal consumers. See the [implementation plan](PLAN.md) for the target API.
+The current forwarded-header behavior still assumes an
 isolated service behind a proxy that sanitizes incoming headers.
 
 ## Features
@@ -15,7 +16,7 @@ isolated service behind a proxy that sanitizes incoming headers.
 - Supports reverse proxy environments via `X-Forwarded-For` header
 - Built-in rate limiting (per-IP and global)
 - Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
-- Hot-reloads configured database files automatically when they change on disk
+- Hot-reloads QQWry files. Restart after replacing MMDB or XDB files
 - Liveness and database readiness health checks
 - Docker-ready
 
@@ -30,7 +31,7 @@ isolated service behind a proxy that sanitizes incoming headers.
 | GET    | `/health/live`  | Process liveness check               |
 | GET    | `/health/ready` | Database readiness check             |
 
-### Example Response
+### Example Response with QQWry only
 
 ```json
 {
@@ -44,11 +45,11 @@ isolated service behind a proxy that sanitizes incoming headers.
 ```
 
 The `country`, `area`, and `isp` arrays contain one value per configured
-database provider, in configured order. The response intentionally does not
+location provider in catalog order. ASN has no array entry. The response intentionally does not
 include provider names or data-source labels.
 
 When the caller is detected as IPv6-only, the API returns the IPv6 address with
-empty location fields because `qqwry.dat` is an IPv4 database:
+empty location fields in the current HTTP implementation:
 
 ```json
 {
@@ -111,6 +112,10 @@ IPv4-mapped IPv6 addresses are normalized to IPv4.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `IpDatabases:DataDirectory` | `/data` | Managed database directory |
+| `IpDatabases:Providers:DbIpCityLite:Path` | unset | DB-IP City Lite MMDB |
+| `IpDatabases:Providers:DbIpAsnLite:Path` | unset | DB-IP ASN Lite MMDB |
+| `IpDatabases:Providers:Ip2Region:IPv4Path` | unset | IPv4 XDB v3 |
+| `IpDatabases:Providers:Ip2Region:IPv6Path` | unset | IPv6 XDB v3 |
 | `IpDatabases:Providers:Qqwry:Enabled` | `false` | Enable the QQWry reader |
 | `IpDatabases:Providers:Qqwry:Path` | unset | Operator-managed file, never downloaded over |
 | `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Enable the bundled QQWry updater in Compose |
@@ -136,7 +141,7 @@ used by Docker Compose and the VM deployment script.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- A copy of `qqwry.dat` (available from [metowolf/qqwry.dat](https://github.com/metowolf/qqwry.dat))
+- Local files for the enabled providers. The default readers expect the four files below. Compose uses QQWry only.
 
 ### Run Locally
 
@@ -145,15 +150,20 @@ used by Docker Compose and the VM deployment script.
 git clone https://github.com/ediwang/IPInfo.git
 cd IPInfo
 
-export IpDatabases__Providers__Qqwry__Enabled=true
-IpDatabases__Providers__Qqwry__Path=/path/to/qqwry.dat dotnet run --project src/IPInfo.csproj
+export IpDatabases__Providers__DbIpCityLite__Path=/data/city.mmdb
+export IpDatabases__Providers__DbIpAsnLite__Path=/data/asn.mmdb
+export IpDatabases__Providers__Ip2Region__IPv4Path=/data/4.xdb
+export IpDatabases__Providers__Ip2Region__IPv6Path=/data/6.xdb
+dotnet run --project src/IPInfo.csproj
 ```
 
 On PowerShell:
 
 ```powershell
-$env:IpDatabases__Providers__Qqwry__Enabled = "true"
-$env:IpDatabases__Providers__Qqwry__Path = "E:\path\to\qqwry.dat"
+$env:IpDatabases__Providers__DbIpCityLite__Path = "E:\data\city.mmdb"
+$env:IpDatabases__Providers__DbIpAsnLite__Path = "E:\data\asn.mmdb"
+$env:IpDatabases__Providers__Ip2Region__IPv4Path = "E:\data\4.xdb"
+$env:IpDatabases__Providers__Ip2Region__IPv6Path = "E:\data\6.xdb"
 dotnet run --project src\IPInfo.csproj
 ```
 
@@ -170,7 +180,7 @@ curl http://localhost:5163/health/ready
 
 ```bash
 docker build -t ipinfo:local -f src/Dockerfile src
-docker run -d -p 8080:8080 -e IpDatabases__Providers__Qqwry__Enabled=true -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
+docker run -d -p 8080:8080 -e IpDatabases__Providers__DbIpCityLite__Enabled=false -e IpDatabases__Providers__DbIpAsnLite__Enabled=false -e IpDatabases__Providers__Ip2Region__Enabled=false -e IpDatabases__Providers__Qqwry__Enabled=true -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
 ```
 
 ### Run with Docker Compose
@@ -226,12 +236,12 @@ dotnet build src\IPInfo.csproj
 dotnet test src\IPInfo.slnx
 ```
 
-Tests use generated QQWry fixtures and do not require a real database file.
+Tests use generated MMDB, XDB and QQWry fixtures and do not require a real database file.
 
 ## Operations Notes
 
 - Missing, unreadable, or invalid database files return `HTTP 503` for normal
-  API requests when no configured provider is available.
+  API requests when no IPv4 location provider is available.
 - If a previously loaded database briefly disappears during hot reload polling,
   the API keeps serving from the in-memory database for a few consecutive checks
   before marking the database unavailable.

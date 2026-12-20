@@ -60,7 +60,7 @@ public sealed class ConfigurationTests
         Assert.Equal(10, options.RateLimiting.PerIpPerSecond);
         Assert.Equal(100, options.RateLimiting.GlobalPerSecond);
         Assert.False(options.QueryLogging.Enabled);
-        Assert.Empty(services.GetRequiredService<IReadOnlyList<ILocationProvider>>());
+        Assert.Equal(["dbip-city-lite", "ip2region"], services.GetRequiredService<IReadOnlyList<ILocationProvider>>().Select(p => p.Id));
     }
 
     [Fact]
@@ -188,8 +188,8 @@ public sealed class ConfigurationTests
         using var services = Build(
             ("IpDatabases:Providers:Qqwry:Enabled", "true"),
             ("IpDatabases:Providers:Qqwry:Path", file.Path));
-        var location = Assert.Single(services.GetRequiredService<IReadOnlyList<ILocationProvider>>());
-        var network = Assert.Single(services.GetRequiredService<IReadOnlyList<INetworkProvider>>());
+        var location = Assert.Single(services.GetRequiredService<IReadOnlyList<ILocationProvider>>(), p => p.Id == ProviderIds.Qqwry);
+        var network = Assert.Single(services.GetRequiredService<IReadOnlyList<INetworkProvider>>(), p => p.Id == ProviderIds.Qqwry);
         Assert.Same(location, network);
         var combined = Assert.IsAssignableFrom<ICombinedProvider>(location);
         Assert.Equal("qqwry", combined.Id);
