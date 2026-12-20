@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B2 accepted. B3 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B4 has not started.
+**Current work** — B0 through B3 accepted. B4 geographic and network resolution authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B3 only. Stop for owner acceptance before B4.
+**Authorized scope** — B4 only. Stop for owner acceptance before B5.
 
 ### B0 evidence checklist
 
@@ -493,8 +493,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
 | B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
-| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Awaiting acceptance |
-| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
+| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Accepted |
+| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | In progress |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
@@ -517,7 +517,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **HTTP** — `IpInfoEndpoints` and `IpLookupService` support both families for self and explicit queries. Removed the global database gate. Special addresses bypass readers and use empty legacy arrays. Family support and availability determine 422 and 503 for public targets. B4 selection and merging, B6 response fields including ipType and found, and B10 readiness, logging and IPv6 prefix limiting remain pending.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 208/208. Tests cover address boundaries and exceptions, strict parsing, mapped networks, multi-line proxy chains, trust limits, rate keys, offline special addresses and IPv6-only data.
 - **Manual checks** — Docker build from src passed. Offline Linux containers with generated QQWry and IPv6 XDB fixtures and automatic framework forwarding enabled at the host returned 127.0.0.1 by default and in Disabled mode, 1.1.1.8 with the configured trusted chain and 8.8.8.8 in TrustAll. Mapped IPv4, IPv6, loopback, metadata and liveness returned 200. Abbreviated IPv4 returned 400. With the IPv4 XDB intentionally missing, readiness still returned 503 under the current all-files policy.
-- **Rollback** — Revert the B3 implementation commit to restore B2. This also restores unrestricted forwarding and IPv4-only HTTP location queries. No operator files or deployments changed. Record the commit hash at acceptance.
+- **Rollback** — Revert accepted implementation `17d3f64` to restore B2. This also restores unrestricted forwarding and IPv4-only HTTP location queries. No operator files or deployments changed.
 
 ### B2 implementation and verification
 
