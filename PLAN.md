@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 and B1 accepted. B2 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B3 has not started.
+**Current work** — B0 through B2 accepted. B3 address handling and caller identification authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — Stop after B2. Wait for owner acceptance and authorization before starting B3.
+**Authorized scope** — B3 only. Stop for owner acceptance before B4.
 
 ### B0 evidence checklist
 
@@ -492,8 +492,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 |---|---|---|---|
 | B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
-| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Awaiting acceptance |
-| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Pending |
+| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
+| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | In progress |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
@@ -517,7 +517,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Automated checks** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 91/91. Generated fixtures in `tests/IPInfo.Tests` cover hits, misses, incorrect products and families, corruption, placeholders, coordinates, concurrent access, disposal and partial availability.
 - **Real files** — Windows and offline Linux AMD64 each completed 100,000 combined lookups over eight addresses with zero differences from serial results. Files could be reopened exclusively after disposal. For 2400:3200::1 the readers returned Hangzhou, 杭州市 and ASN 37963. Sources can disagree. For 114.114.114.114 they returned Jinan and 南京市. Source selection belongs to B4.
 - **HTTP checks** — `docker build -f src/Dockerfile src` succeeded. An offline container with four read-only files served /, /ip/8.8.8.8, /ip/223.5.5.5, /db-info and both health checks. Metadata listed four filenames without directories. The HTTP API still uses IPv4 location arrays through B5. Public ASN output belongs to B6. Keep this intermediate build behind a trusted proxy due to legacy forwarded-header handling and query logging.
-- **Rollback** — Revert the B2 implementation commit to restore the B1 QQWry-only runtime. No database migration, deployment or data distribution occurred. Record the implementation hash at acceptance.
+- **Rollback** — Revert accepted implementation `fb82171` to restore the B1 QQWry-only runtime. No database migration, deployment or data distribution occurred.
 
 ### B1 implementation and verification
 
