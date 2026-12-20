@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B3 accepted. B4 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B5 has not started.
+**Current work** — B0 through B4 accepted. B5 offline localization authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B4 only. Stop for owner acceptance before B5.
+**Authorized scope** — B5 only. Stop for owner acceptance before B6.
 
 ### B0 evidence checklist
 
@@ -494,8 +494,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
 | B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Accepted |
-| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Awaiting acceptance |
-| B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
+| B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Accepted |
+| B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | In progress |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Pending |
@@ -518,7 +518,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **HTTP** — `ServiceRegistration.cs`, `IpLookupService.cs` and `IpInfoEndpoints.cs` share the resolver. HTTP still projects the original location records into legacy arrays. Provider selection, merged fields and diagnostics are available internally. Exposing them through the new contract belongs to B6.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 234/234 in both Debug and Release. `ResolutionTests.cs` includes generated MMDB/XDB files and controlled provider failures. Matching Zhejiang/Hangzhou aliases retained coordinates, conflicting Jiangsu/Nanjing and Shandong/Jinan records kept Nanjing without Jinan coordinates, and an explicit ASN lookup made zero geographic reads.
 - **Manual checks** — Docker build from src succeeded. An offline Linux container loaded five generated read-only files. Self, IPv4, IPv6, loopback, metadata and both health endpoints succeeded. Legacy arrays retained separate source values, including empty QQWry entries for IPv6.
-- **Rollback** — Revert the B4 implementation commit to restore B3 lookup behavior. No data migration, deployment or external publication occurred. Record the commit hash at acceptance.
+- **Rollback** — Revert accepted implementation `73ba26f` to restore B3 lookup behavior. No data migration, deployment or external publication occurred.
 
 ### B3 implementation and verification
 
