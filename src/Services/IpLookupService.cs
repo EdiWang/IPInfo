@@ -6,8 +6,24 @@ namespace IPInfo.Services;
 
 internal sealed class IpLookupService(
     IpDatabaseProviderCollection databases,
+    DbAvailabilityLogState logState,
     ILogger<IpLookupService> logger)
 {
+    public bool Supports(IPAddress ip) => databases.Locations.Any(provider => provider.Supports(ip.AddressFamily));
+
+    public bool IsAvailable(IPAddress ip)
+    {
+        if (databases.HasAvailableLocation(ip.AddressFamily))
+        {
+            logState.MarkAvailable();
+            return true;
+        }
+
+        if (logState.TryMarkUnavailable())
+            logger.LogError("No location database is available for {Family}.", ip.AddressFamily);
+        return false;
+    }
+
     public IpLocationResult Lookup(IPAddress ip, ClientIpResolution? clientIp = null)
     {
         var locations = LookupAll(ip);
@@ -25,11 +41,14 @@ internal sealed class IpLookupService(
         };
     }
 
-    public IpLocationResult CreateEmptyResult(string queryIp, ClientIpResolution? clientIp = null)
+    public static IpLocationResult CreateEmptyResult(ProviderCatalog catalog, IPAddress ip, ClientIpResolution? clientIp)
     {
+        var count = catalog.Enabled.Count(p => p.Capabilities.HasFlag(Capability.Location));
+        string[] CreateEmptyValues() => Enumerable.Repeat(string.Empty, count).ToArray();
+
         return new IpLocationResult
         {
-            QueryIp = queryIp,
+            QueryIp = ip.ToString(),
             ClientIpV4 = clientIp?.IpV4?.ToString(),
             ClientIpV6 = clientIp?.IpV6?.ToString(),
             Country = CreateEmptyValues(),
@@ -62,10 +81,5 @@ internal sealed class IpLookupService(
         }
 
         return results;
-    }
-
-    private string[] CreateEmptyValues()
-    {
-        return Enumerable.Repeat(string.Empty, databases.Locations.Count).ToArray();
     }
 }

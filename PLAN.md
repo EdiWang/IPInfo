@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B2 accepted. B3 address handling and caller identification authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B2 accepted. B3 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B4 has not started.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -493,7 +493,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
 | B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
 | B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
-| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | In progress |
+| B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Awaiting acceptance |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
@@ -510,13 +510,22 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
 
+### B3 implementation and verification
+
+- **Scope** — Plan revision `ba5ea12`. `src/Networking` accepts bare IPv4 and IPv6 literals, rejects legacy abbreviated or octal IPv4, ports, brackets and zone IDs, and normalizes mapped addresses before classification. Use the [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml) and [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml) special-purpose registries when reviewing the local tables. Globally reachable exceptions take priority over parent ranges. Teredo, 6to4 and unallocated IPv6 space are treated as reserved.
+- **Caller** — `Program.cs` and `ClientIpResolver` resolve the caller once before rate limiting. The application owns X-Forwarded-For parsing and disables automatic framework forwarding. In Trusted mode an empty or invalid hop stops traversal. Configure actual peers before deploying behind a proxy. See README.md for settings.
+- **HTTP** — `IpInfoEndpoints` and `IpLookupService` support both families for self and explicit queries. Removed the global database gate. Special addresses bypass readers and use empty legacy arrays. Family support and availability determine 422 and 503 for public targets. B4 selection and merging, B6 response fields including ipType and found, and B10 readiness, logging and IPv6 prefix limiting remain pending.
+- **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 208/208. Tests cover address boundaries and exceptions, strict parsing, mapped networks, multi-line proxy chains, trust limits, rate keys, offline special addresses and IPv6-only data.
+- **Manual checks** — Docker build from src passed. Offline Linux containers with generated QQWry and IPv6 XDB fixtures and automatic framework forwarding enabled at the host returned 127.0.0.1 by default and in Disabled mode, 1.1.1.8 with the configured trusted chain and 8.8.8.8 in TrustAll. Mapped IPv4, IPv6, loopback, metadata and liveness returned 200. Abbreviated IPv4 returned 400. With the IPv4 XDB intentionally missing, readiness still returned 503 under the current all-files policy.
+- **Rollback** — Revert the B3 implementation commit to restore B2. This also restores unrestricted forwarding and IPv4-only HTTP location queries. No operator files or deployments changed. Record the commit hash at acceptance.
+
 ### B2 implementation and verification
 
 - **Scope** — Plan revision `29af626`. In `src/Providers`, DB-IP City Lite and ASN Lite use separate memory-mapped readers. Both require dual-stack MMDB v2. The tested ASN product identifies itself as `DBIP-ASN-Lite (compat=GeoLite2-ASN)`. The pinned decoder cannot query the bare `DBIP-ASN-Lite` type. Reject incompatible files independently. ip2region uses IP2Region.Net 3.0.2 in Content mode with separate IPv4 and IPv6 XDB v3 readers. QQWry remains optional and IPv4-only.
 - **Ownership** — `src/Services` shares readers across capabilities and disposes them at shutdown. DAT and XDB return location and ISP together. ASN cannot satisfy a location request. Each new reader loads a fixed file or its directory's metadata.json currentFile. Restart after replacing these files. Only QQWry has polling and Compose updates at this stage.
 - **Automated checks** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 91/91. Generated fixtures in `tests/IPInfo.Tests` cover hits, misses, incorrect products and families, corruption, placeholders, coordinates, concurrent access, disposal and partial availability.
 - **Real files** — Windows and offline Linux AMD64 each completed 100,000 combined lookups over eight addresses with zero differences from serial results. Files could be reopened exclusively after disposal. For 2400:3200::1 the readers returned Hangzhou, 杭州市 and ASN 37963. Sources can disagree. For 114.114.114.114 they returned Jinan and 南京市. Source selection belongs to B4.
-- **HTTP checks** — `docker build -f src/Dockerfile src` succeeded. An offline container with four read-only files served /, /ip/8.8.8.8, /ip/223.5.5.5, /db-info and both health checks. Metadata listed four filenames without directories. The HTTP API still uses IPv4 location arrays through B5. Public ASN output belongs to B6. Keep this intermediate build behind a trusted proxy due to legacy forwarded-header handling and query logging.
+- **HTTP checks** — `docker build -f src/Dockerfile src` succeeded. An offline container with four read-only files served /, /ip/8.8.8.8, /ip/223.5.5.5, /db-info and both health checks. Metadata listed four filenames without directories. Public ASN output belongs to B6.
 - **Rollback** — Revert accepted implementation `fb82171` to restore the B1 QQWry-only runtime. No database migration, deployment or data distribution occurred.
 
 ### B1 implementation and verification

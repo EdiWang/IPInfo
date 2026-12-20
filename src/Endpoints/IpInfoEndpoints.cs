@@ -1,7 +1,7 @@
-using IPInfo.Models;
+using IPInfo.Networking;
+using IPInfo.Providers;
 using IPInfo.Services;
 using System.Net;
-using System.Net.Sockets;
 
 namespace IPInfo.Endpoints;
 
@@ -15,10 +15,11 @@ public static class IpInfoEndpoints
 
         ipGroup.Map("/", HandleSelfLookup);
         ipGroup.Map("/ip", HandleSelfLookup);
-        ipGroup.MapGet("/ip/{ipV4}", HandleSpecificLookup);
+        ipGroup.MapGet("/ip/{ip}", HandleSpecificLookup);
 
         app.MapGet("/db-info", (IpDatabaseProviderCollection databases) =>
         {
+            if (!databases.HasAnyAvailable) return Unavailable();
             return Results.Ok(new
             {
                 databases = databases.GetFileInfos().Select(info => new
@@ -32,61 +33,43 @@ public static class IpInfoEndpoints
         });
     }
 
-    private static IResult HandleSelfLookup(HttpContext ctx, IpLookupService svc, ILogger<Program> logger)
+    private static IResult HandleSelfLookup(HttpContext ctx)
     {
-        var clientIpInfo = ClientIpResolver.ResolveClientIp(ctx);
-        if (clientIpInfo is null)
+        var caller = ctx.Features.Get<ClientIpResolution>();
+        return caller is null
+            ? Results.Problem(detail: "Unable to resolve client IP address.", statusCode: 400)
+            : Lookup(ctx, caller.Address, caller);
+    }
+
+    private static IResult HandleSpecificLookup(string ip, HttpContext ctx) =>
+        IpAddressParser.TryParse(ip, out var address)
+            ? Lookup(ctx, address, ctx.Features.Get<ClientIpResolution>())
+            : Results.Problem(detail: "Expected an IPv4 or IPv6 address.", statusCode: 400);
+
+    private static IResult Lookup(HttpContext ctx, IPAddress address, ClientIpResolution? caller)
+    {
+        var services = ctx.RequestServices;
+        if (IpClassifier.Classify(address) != "public")
         {
-            logger.LogInformation("Lookup {ClientIp} -> self: unable to resolve client IP", "N/A");
-            return Results.Problem(
-                detail: "Unable to resolve client IP address.",
-                statusCode: StatusCodes.Status400BadRequest);
+            var catalog = services.GetRequiredService<ProviderCatalog>();
+            return Results.Ok(IpLookupService.CreateEmptyResult(catalog, address, caller));
         }
 
-        if (clientIpInfo.IpV4 is null)
-        {
-            logger.LogInformation("Lookup {ClientIp} -> self: IPv6 detected without IPv4", clientIpInfo.Address);
-            return Results.Ok(svc.CreateEmptyResult(clientIpInfo.Address.ToString(), clientIpInfo));
-        }
+        var lookup = services.GetRequiredService<IpLookupService>();
+        if (!lookup.Supports(address))
+            return Results.Problem(detail: "No location provider supports this IP version.", statusCode: 422);
+        if (!lookup.IsAvailable(address)) return Unavailable();
 
-        var result = svc.Lookup(clientIpInfo.IpV4, clientIpInfo);
-        var ua = ctx.Request.Headers.UserAgent.ToString();
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        var result = lookup.Lookup(address, caller);
         logger.LogInformation("Lookup {ClientIp} -> {QueryIp}: {Country} {Area} {Isp} | UA: {UserAgent}",
-            clientIpInfo.Address,
-            result.QueryIp,
-            string.Join(" | ", result.Country),
-            string.Join(" | ", result.Area),
-            string.Join(" | ", result.Isp),
-            ua);
+            caller?.Address, result.QueryIp, string.Join(" | ", result.Country),
+            string.Join(" | ", result.Area), string.Join(" | ", result.Isp),
+            ctx.Request.Headers.UserAgent.ToString());
         return Results.Ok(result);
     }
 
-    private static IResult HandleSpecificLookup(
-        string ipV4,
-        HttpContext ctx,
-        IpLookupService svc,
-        ILogger<Program> logger)
-    {
-        var clientIp = ClientIpResolver.ResolveClientIp(ctx);
-        var clientIpLogValue = clientIp?.Address.ToString() ?? "unknown";
-
-        if (!IPAddress.TryParse(ipV4, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
-        {
-            logger.LogInformation("Lookup {ClientIp} -> {QueryIp}: invalid IPv4", clientIpLogValue, ipV4);
-            return Results.Problem(
-                detail: $"'{ipV4}' is not a valid IPv4 address.",
-                statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var result = svc.Lookup(ip, clientIp);
-        var ua = ctx.Request.Headers.UserAgent.ToString();
-        logger.LogInformation("Lookup {ClientIp} -> {QueryIp}: {Country} {Area} {Isp} | UA: {UserAgent}",
-            clientIpLogValue,
-            result.QueryIp,
-            string.Join(" | ", result.Country),
-            string.Join(" | ", result.Area),
-            string.Join(" | ", result.Isp),
-            ua);
-        return Results.Ok(result);
-    }
+    private static IResult Unavailable() => Results.Problem(
+        title: "IP Database Unavailable", statusCode: 503,
+        detail: "No suitable location database is available.");
 }

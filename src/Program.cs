@@ -1,9 +1,7 @@
 using IPInfo.Configuration;
 using IPInfo.Endpoints;
-using IPInfo.Middleware;
 using IPInfo.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using System.Reflection;
@@ -28,14 +26,9 @@ builder.Services.AddHealthChecks()
     .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
     .AddCheck<IpDatabaseHealthCheck>("ip-databases", tags: ["ready"]);
 
-// ── Forwarded Headers ────────────────────────────────────────────
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Clear default constraints so it works behind any Docker / K8s proxy
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
-});
+// Resolve the peer once, even when hosting enables forwarded headers automatically.
+builder.Services.PostConfigure<ForwardedHeadersOptions>(options =>
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.None);
 
 // ── Rate Limiting ────────────────────────────────────────────────
 builder.Services.AddRateLimiter();
@@ -63,7 +56,7 @@ builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<IpInfoOptio
     // Per-IP fixed-window limiter
     options.AddPolicy("per-ip", context =>
     {
-        var ip = ClientIpResolver.ResolveClientIp(context)?.Address.ToString() ?? "unknown";
+        var ip = context.Features.Get<ClientIpResolution>()?.Address.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = limits.PerIpPerSecond,
@@ -78,12 +71,17 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
-if (app.Services.GetRequiredService<IOptions<IpInfoOptions>>().Value.RateLimiting.Enabled)
+var settings = app.Services.GetRequiredService<IOptions<IpInfoOptions>>().Value;
+var resolver = new ClientIpResolver(settings.ForwardedHeaders);
+app.Use(async (context, next) =>
+{
+    context.Features.Set(resolver.ResolveClientIp(context));
+    await next(context);
+});
+if (settings.RateLimiting.Enabled)
 {
     app.UseRateLimiter();
 }
-app.UseIpDatabaseAvailabilityGate();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

@@ -6,13 +6,13 @@ subdirectory.
 
 ## Project Overview
 
-IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 location
+IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 and IPv6 location
 data from DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network data internally. See PLAN.md for the 3.0 target and batch status.
 
 Core behaviors:
 
-- `GET /` and `GET /ip` resolve the caller's IPv4 address.
-- `GET /ip/{ipV4}` resolves a specific IPv4 address.
+- `GET /` and `GET /ip` resolve the caller's IP address.
+- `GET /ip/{ip}` resolves a specific IPv4 or IPv6 address.
 - `GET /db-info` returns metadata for the configured database file.
 - `GET /health/live` reports process liveness.
 - `GET /health/ready` reports readiness and requires all enabled files to be
@@ -31,9 +31,7 @@ Core behaviors:
   headers, and high-level pipeline/endpoint mapping calls.
 - `src/Endpoints/IpInfoEndpoints.cs` maps the public API endpoints and keeps
   endpoint handlers thin.
-- `src/Middleware/QqwryDbAvailabilityMiddlewareExtensions.cs` gates normal API
-  requests when the database is unavailable while allowing health endpoints to
-  report their own status.
+- `src/Networking/` parses, normalizes and classifies addresses before lookup.
 - `src/Services/QqwryDb.cs` parses the QQWry binary database. Treat this code
   carefully: it uses little-endian numeric reads, 24-bit offsets, and CP936
   string decoding.
@@ -43,7 +41,7 @@ Core behaviors:
   database changes.
 - `src/Services/IpLookupService.cs` maps database results into the public API
   model.
-- `src/Services/ClientIpResolver.cs` centralizes caller IPv4 resolution for
+- `src/Services/ClientIpResolver.cs` centralizes caller IP resolution for
   endpoint handlers, logging, and rate-limiting partition keys.
 - `src/Services/IpDbReloadOptions.cs` validates database reload interval
   configuration.
@@ -117,8 +115,7 @@ Database reload polling can be configured with:
 - `IpLocationResult.Area` is currently returned as an empty string, while the
   QQWry second location string is exposed as `Isp`. Do not "clean this up"
   casually; it is part of the current response shape shown in `README.md`.
-- Public location queries are IPv4-only today. If IPv6 support is added, update validation,
-  `ResolveClientIpV4`, service naming, README examples, and tests/docs together.
+- Keep IPv4 and IPv6 validation, mapped address handling and tests consistent.
 - Keep `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` because
   QQWry strings require CP936/GBK decoding.
 - Be cautious with `QqwryDb` offset arithmetic. Add focused tests or a small
@@ -126,18 +123,13 @@ Database reload polling can be configured with:
 
 ## Operational Guidelines
 
-- The app intentionally accepts forwarded headers from any proxy by clearing
-  `KnownIPNetworks` and `KnownProxies`; this supports Docker/Kubernetes style
-  deployments. Revisit this only with deployment context.
-- `X-Forwarded-For` handling uses the leftmost value as the original client.
-  Preserve this behavior unless changing proxy trust semantics deliberately.
-- Keep client IP resolution centralized in `ClientIpResolver`; do not duplicate
-  X-Forwarded-For parsing in `Program.cs` or endpoint handlers.
-- The database availability middleware returns `503` when no IPv4 location
-  provider is available. Do not let missing database files become unhandled exceptions
-  for normal API requests.
-- Health endpoints must bypass the database availability middleware so
-  `/health/live` and `/health/ready` can report their own health status.
+- Process X-Forwarded-For once in ClientIpResolver. Default Trusted mode walks
+  right to left through configured peers only. Disabled uses the peer and
+  TrustAll explicitly opts into leftmost behavior.
+- Keep availability checks specific to the requested address family. Special
+  addresses bypass lookup. Public addresses return 422 for unsupported families
+  and 503 if all compatible location files are unavailable.
+- Keep liveness and readiness independent of lookup checks.
 - Docker and deployment readiness checks should use `/health/ready`, not
   `/health/live`.
 - `/db-info` is public, but must not expose the full configured database path.

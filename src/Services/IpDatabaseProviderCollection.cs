@@ -38,8 +38,11 @@ internal sealed class IpDatabaseProviderCollection : IDisposable
         Locations = providers.OfType<ILocationProvider>().ToArray();
     }
 
-    // The existing HTTP lookup routes serve IPv4 until address handling is upgraded.
-    public bool HasAnyAvailable => Locations.Any(provider => provider.IsAvailableFor(AddressFamily.InterNetwork));
+    public bool HasAnyAvailable => HasAvailableLocation(AddressFamily.InterNetwork) ||
+                                   HasAvailableLocation(AddressFamily.InterNetworkV6);
+
+    public bool HasAvailableLocation(AddressFamily family) =>
+        Locations.Any(provider => provider.IsAvailableFor(family));
     public bool AreAllAvailable => All.Count > 0 && GetFileInfos().All(file => file.IsAvailable);
 
     public IReadOnlyList<DbFileInfo> GetFileInfos() =>

@@ -103,7 +103,7 @@ public sealed class IpInfoEndpointTests
     }
 
     [Fact]
-    public async Task GetSelfIp_ReturnsIpv6WithoutLocation_WhenClientHasNoIpv4()
+    public async Task GetSelfIp_ReturnsEmptyLocationForDocumentationAddress()
     {
         using var file = TestQqwryDatabase.WriteTempFile(
             TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
@@ -243,7 +243,7 @@ public sealed class IpInfoEndpointTests
         using var client = factory.CreateClient();
 
         var first = await SendLookupWithXForwardedFor(client, "1.1.1.8, 10.0.0.1");
-        var secondSameClient = await SendLookupWithXForwardedFor(client, "1.1.1.8, 10.0.0.2");
+        var secondSameClient = await SendLookupWithXForwardedFor(client, "::ffff:1.1.1.8, 10.0.0.2");
         var thirdDifferentClient = await SendLookupWithXForwardedFor(client, "1.1.1.9, 10.0.0.1");
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -252,11 +252,75 @@ public sealed class IpInfoEndpointTests
         Assert.Equal(HttpStatusCode.OK, thirdDifferentClient.StatusCode);
     }
 
+    [Fact]
+    public async Task IPv6OnlyFile_ServesCallerAndExplicitQueriesAndSkipsSpecialAddresses()
+    {
+        using var files = new ReaderFixtures();
+        var xdb = files.Write("6.xdb", ReaderFixtures.Xdb(6, "Japan|0|Tokyo|ISP|JP"));
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("DatabaseUpdate:Enabled", "false")
+                .UseSetting("IpDatabases:DataDirectory", files.Root)
+                .UseSetting("ForwardedHeaders:Mode", "TrustAll")
+                .UseSetting("IpDatabases:Providers:Ip2Region:IPv6Path", xdb));
+        using var client = factory.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "2606:4700:4700::1111");
+        foreach (var path in new[] { "/", "/ip", "/ip/2606:4700:4700:0:0:0:0:1111" })
+        {
+            var result = await client.GetFromJsonAsync<IpLocationResponse>(path, token);
+            Assert.NotNull(result);
+            Assert.Equal("2606:4700:4700::1111", result.QueryIp);
+            Assert.Equal(result.QueryIp, result.ClientIpV6);
+            Assert.Equal(["", "Tokyo"], result.Area);
+        }
+
+        var special = await client.GetFromJsonAsync<IpLocationResponse>("/ip/fe80::1", token);
+        Assert.NotNull(special);
+        Assert.Equal(["", ""], special.Area);
+        using var unavailable = await client.GetAsync("/ip/8.8.8.8", token);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("::1", 200)]
+    [InlineData("::ffff:10.0.0.2", 200)]
+    [InlineData("2001:db8::1", 200)]
+    [InlineData("127.1", 400)]
+    [InlineData("1.1.1.8", 503)]
+    [InlineData("2606:4700:4700::1111", 422)]
+    public async Task MissingQqwry_DistinguishesSpecialInvalidUnavailableAndUnsupported(string ip, int status)
+    {
+        using var files = new ReaderFixtures();
+        using var factory = CreateFactory(Path.Combine(files.Root, "absent.dat"));
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/ip/" + ip, TestContext.Current.CancellationToken);
+        Assert.Equal(status, (int)response.StatusCode);
+        if (status != 200) Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task DefaultTrust_IgnoresClaimAndNormalizesExplicitTarget()
+    {
+        using var file = TestQqwryDatabase.WriteTempFile(
+            TestQqwryDatabase.CreateNormalDb("Test", "ISP", padToProviderMinimum: true));
+        using var factory = CreateFactory(file.Path).WithWebHostBuilder(builder =>
+            builder.UseSetting("ForwardedHeaders:Mode", "Trusted"));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "8.8.8.8");
+        var result = await client.GetFromJsonAsync<IpLocationResponse>("/ip/::ffff:1.1.1.8",
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
+        Assert.Equal("1.1.1.8", result.QueryIp);
+        Assert.Null(result.ClientIpV4);
+        Assert.Equal(["Test"], result.Country);
+    }
+
     private static WebApplicationFactory<Program> CreateFactory(string dbPath, int perIpPerSecond = 1000)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
+                builder.UseSetting("ForwardedHeaders:Mode", "TrustAll");
                 builder.UseSetting("IpDatabases:Providers:DbIpCityLite:Enabled", "false");
                 builder.UseSetting("IpDatabases:Providers:DbIpAsnLite:Enabled", "false");
                 builder.UseSetting("IpDatabases:Providers:Ip2Region:Enabled", "false");

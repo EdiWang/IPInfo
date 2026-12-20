@@ -1,6 +1,6 @@
+using IPInfo.Networking;
 using IPInfo.Providers;
 using Microsoft.Extensions.Options;
-using System.Net;
 using System.Net.Sockets;
 using static IPInfo.Providers.ProviderIds;
 
@@ -158,8 +158,8 @@ internal static class IpInfoConfiguration
         var proxy = options.ForwardedHeaders;
         if (!Enum.IsDefined(proxy.Mode)) throw Invalid("ForwardedHeaders:Mode");
         if (proxy.ForwardLimit <= 0) throw Invalid("ForwardedHeaders:ForwardLimit");
-        if (proxy.KnownProxies.Any(ip => !IPAddress.TryParse(ip, out _))) throw Invalid("ForwardedHeaders:KnownProxies");
-        if (proxy.KnownNetworks.Any(cidr => !IPNetwork.TryParse(cidr, out _))) throw Invalid("ForwardedHeaders:KnownNetworks");
+        if (proxy.KnownProxies.Any(ip => !IpAddressParser.TryParse(ip, out _))) throw Invalid("ForwardedHeaders:KnownProxies");
+        if (proxy.KnownNetworks.Any(cidr => !IpAddressParser.TryNetwork(cidr, out _))) throw Invalid("ForwardedHeaders:KnownNetworks");
 
         var limits = options.RateLimiting;
         if (limits.PerIpPerSecond <= 0) throw Invalid("RateLimiting:PerIpPerSecond");

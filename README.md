@@ -4,15 +4,14 @@ IPInfo is an ASP.NET Core Minimal API for offline IP geolocation.
 
 The 3.0 development branch reads local DB-IP City Lite, DB-IP ASN Lite and
 ip2region files for IPv4 and IPv6. Optional QQWry supports IPv4. HTTP location
-queries still use the IPv4 array response shown below. ASN is available only
+queries support both families with the array response shown below. ASN is available only
 to internal consumers. See the [implementation plan](PLAN.md) for the target API.
-The current forwarded-header behavior still assumes an
-isolated service behind a proxy that sanitizes incoming headers.
+Forwarded addresses are ignored until trusted proxies are configured.
 
 ## Features
 
 - Detect the caller's IPv4 or IPv6 address
-- Look up geolocation (country, area, ISP) for the caller's own IPv4 address or any specific IPv4 address
+- Look up geolocation (country, area, ISP) for the caller or a specified IPv4 or IPv6 address
 - Supports reverse proxy environments via `X-Forwarded-For` header
 - Built-in rate limiting (per-IP and global)
 - Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
@@ -24,9 +23,9 @@ isolated service behind a proxy that sanitizes incoming headers.
 
 | Method | Path            | Description                          |
 |--------|-----------------|--------------------------------------|
-| GET    | `/`             | Detect the caller's IP and look up IPv4 geolocation |
-| GET    | `/ip`           | Detect the caller's IP and look up IPv4 geolocation |
-| GET    | `/ip/{ipV4}`    | Look up a specific IPv4 address      |
+| GET    | `/`             | Detect the caller's IP and look up geolocation |
+| GET    | `/ip`           | Detect the caller's IP and look up geolocation |
+| GET    | `/ip/{ip}`      | Look up an IPv4 or IPv6 address      |
 | GET    | `/db-info`      | Return public database file metadata |
 | GET    | `/health/live`  | Process liveness check               |
 | GET    | `/health/ready` | Database readiness check             |
@@ -48,8 +47,9 @@ The `country`, `area`, and `isp` arrays contain one value per configured
 location provider in catalog order. ASN has no array entry. The response intentionally does not
 include provider names or data-source labels.
 
-When the caller is detected as IPv6-only, the API returns the IPv6 address with
-empty location fields in the current HTTP implementation:
+Special addresses bypass database lookup. This includes the documentation
+address in the example below. Public IPv6 addresses use DB-IP City Lite or
+the IPv6 ip2region file. Try `GET /ip/2606:4700:4700::1111`.
 
 ```json
 {
@@ -87,7 +87,7 @@ all configured databases are unavailable, it returns `HTTP 503`.
   "type": "https://tools.ietf.org/html/rfc7807",
   "title": "Bad Request",
   "status": 400,
-  "detail": "'999.999.999.999' is not a valid IPv4 address."
+  "detail": "Expected an IPv4 or IPv6 address."
 }
 ```
 
@@ -100,12 +100,31 @@ all configured databases are unavailable, it returns `HTTP 503`.
 
 When exceeded, the API returns `HTTP 429 Too Many Requests`.
 
-Per-IP limiting uses the same client IP resolution as lookup logging:
-
-1. The leftmost `X-Forwarded-For` IP address, when present and valid.
-2. The remote connection IP.
-
+Per-IP limiting, logging and self lookup share one normalized address.
 IPv4-mapped IPv6 addresses are normalized to IPv4.
+
+## Reverse proxies
+
+The default `ForwardedHeaders:Mode` is `Trusted`. With empty trust lists the
+API uses the connection peer. Configure the actual proxy peers, for example
+
+```json
+{
+  "ForwardedHeaders": {
+    "Mode": "Trusted",
+    "KnownProxies": ["10.0.0.1"],
+    "KnownNetworks": ["fd00:1234::/64"],
+    "ForwardLimit": 5
+  }
+}
+```
+
+The API reads bare IP literals in `X-Forwarded-For` from right to left,
+stopping at the first untrusted address, invalid entry or hop limit.
+`Disabled` always uses the peer. `TrustAll` uses the leftmost entry and is
+intended only for isolated deployments where a proxy replaces incoming headers.
+Use the application settings above to configure forwarding. IPInfo does not
+apply the framework's automatic forwarding pass.
 
 ## Configuration
 
@@ -240,8 +259,9 @@ Tests use generated MMDB, XDB and QQWry fixtures and do not require a real datab
 
 ## Operations Notes
 
-- Missing, unreadable, or invalid database files return `HTTP 503` for normal
-  API requests when no IPv4 location provider is available.
+- Public addresses return 422 if no enabled location provider supports the
+  address family, or 503 if all compatible files are unavailable. Invalid IP
+  literals return 400. Special addresses return 200 even without database files.
 - If a previously loaded database briefly disappears during hot reload polling,
   the API keeps serving from the in-memory database for a few consecutive checks
   before marking the database unavailable.
