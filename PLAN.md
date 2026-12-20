@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 accepted. B1 implemented and awaiting owner acceptance on `codex/ipinfo-3.0`. B2 is not authorized.
+**Current work** — B0 and B1 accepted. B2 reader integration authorized on `codex/ipinfo-3.0`. Stop for owner acceptance before B3.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — Review B1 only. Wait for explicit B1 acceptance and authorization before starting B2.
+**Authorized scope** — B2 only. Implement and verify local readers, family support, placeholder handling and disposal. No B3 address processing yet.
 
 ### B0 evidence checklist
 
@@ -491,8 +491,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | Batch | Deliverable | Acceptance evidence | Progress |
 |---|---|---|---|
 | B0 | Technical feasibility and risks | See B0 technical results and outstanding source conditions below | Accepted |
-| B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Awaiting owner acceptance |
-| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Pending |
+| B1 | Configuration, core DTOs, capability interfaces and DI | Named overrides, startup validation and defaults tested. Cases with no enabled location provider or invalid paths covered | Accepted |
+| B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | In progress |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Pending |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Pending |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Pending |
@@ -512,13 +512,13 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 
 ### B1 implementation and verification
 
-**Scope** — Plan revision `b693a0a`. Find the implementation with `git log -1 --grep="Implement B1"`. The only geographic sources in the catalog are DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network information. The two DB-IP editions share the MMDB reader dependency. No separate vendor city provider, credential flow or archive updater is registered.
+**Scope** — Plan revision `b693a0a`. Accepted implementation `4649df4`. The only geographic sources in the catalog are DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network information. The two DB-IP editions share the MMDB reader dependency. No separate vendor city provider, credential flow or archive updater is registered.
 
 - `src/Configuration` binds and validates the eight configuration sections, including provider paths, priorities, proxy and rate settings, readiness and update permissions. Noncritical language and scheduling errors fall back with a warning. Indexed provider settings are rejected.
 - `src/Providers` describes capabilities, physical files and supported address families. `src/Services/ServiceRegistration.cs` registers shared instances. The existing QQWry reader exposes both capabilities in a single read. `src/Models/IpLookupResponse.cs` defines 16 standard and four additional detailed properties.
 - **Intermediate runtime** — Only QQWry has a connected reader. The default catalog has no active readers until B2. Enable `IpDatabases__Providers__Qqwry__Enabled=true` and supply `IpDatabases__Providers__Qqwry__Path` for a local query. Compose currently selects QQWry to keep this milestone usable. Existing array responses remain through B5. Forwarded-header trust and query logging still follow the old pipeline until the networking and operations batches. Do not expose this intermediate build directly to untrusted traffic.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 69/69. Tests include defaults, overrides, rejection of obsolete provider settings, path collisions, capability sharing, HTTP regression coverage and standard/detailed JSON serialization. Docker build from `src` and Compose validation passed. Offline Linux AMD64 runs as UID 1654 returned live 200 and ready 503 with no files. Read-only QQWry fixture runs returned 200 for both health endpoints, self lookup, explicit lookup and metadata. Invalid provider configuration failed startup. The temporary QQWry shell updater installed and then skipped identical mock content. Verified that both Docker and .NET publish exclude local development settings.
-- **Next batch after authorization** — B2 connects the two DB-IP readers and the two XDB families, using the B0 evidence below. Keep ASN independent of location, distinguish unsupported families from unavailable files and verify database identity before accepting a file. Keep the HTTP contract change in B6 and native updating in B7. No live data, new package or deployment is required to review B1.
+- **B2 scope** — B2 connects the two DB-IP readers and the two XDB families, using the B0 evidence below. Keep ASN independent of location, distinguish unsupported families from unavailable files and verify database identity before accepting a file. Keep the HTTP contract change in B6 and native updating in B7. No live data, new package or deployment is required to review B1.
 - **Rollback** — Revert the B1 implementation commit to restore the prior application snapshot. That snapshot predates the provider removal and development-settings exclusion. Do not deploy it without reviewing those differences. No operator data migration occurred.
 
 ### B0 technical results — 2026-12-20
