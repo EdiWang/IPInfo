@@ -1,12 +1,17 @@
 # IPInfo
 
-A lightweight ASP.NET Core minimal API that resolves IPv4 geolocation information using one or more local IP databases.
+A lightweight ASP.NET Core minimal API that resolves IPv4 geolocation information using a local QQWry file.
+
+This development snapshot contains the 3.0 configuration and model foundations.
+Only QQWry is connected to the current HTTP handlers. Enable it explicitly for
+local testing. The [implementation plan](PLAN.md) describes the target API and
+provider integration. The current forwarded-header behavior still assumes an
+isolated service behind a proxy that sanitizes incoming headers.
 
 ## Features
 
 - Detect the caller's IPv4 or IPv6 address
 - Look up geolocation (country, area, ISP) for the caller's own IPv4 address or any specific IPv4 address
-- Supports configurable database providers, including QQWry and MaxMind GeoLite2 City
 - Supports reverse proxy environments via `X-Forwarded-For` header
 - Built-in rate limiting (per-IP and global)
 - Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
@@ -32,9 +37,9 @@ A lightweight ASP.NET Core minimal API that resolves IPv4 geolocation informatio
   "queryIp": "8.8.8.8",
   "clientIpV4": "8.8.8.8",
   "clientIpV6": null,
-  "country": ["美国", "United States"],
-  "area": ["", "California Mountain View"],
-  "isp": ["Google LLC", ""]
+  "country": ["美国"],
+  "area": [""],
+  "isp": ["Google LLC"]
 }
 ```
 
@@ -66,12 +71,6 @@ empty location fields because `qqwry.dat` is an IPv4 database:
       "sizeMb": 10.42,
       "lastUpdatedUtc": "2025-01-01T00:00:00Z",
       "available": true
-    },
-    {
-      "fileName": "GeoLite2-City.mmdb",
-      "sizeMb": 64.12,
-      "lastUpdatedUtc": "2025-01-01T00:00:00Z",
-      "available": true
     }
   ]
 }
@@ -95,8 +94,8 @@ all configured databases are unavailable, it returns `HTTP 503`.
 
 | Limit         | Default |
 |---------------|---------|
-| Per-IP/second | 5       |
-| Global/second | 10      |
+| Per-IP/second | 10      |
+| Global/second | 100     |
 
 When exceeded, the API returns `HTTP 429 Too Many Requests`.
 
@@ -111,37 +110,18 @@ IPv4-mapped IPv6 addresses are normalized to IPv4.
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `DBPath` | `/data/qqwry.dat` | Legacy path to the local QQWry database file, used when `IpDatabases:Providers` is not configured |
-| `IpDatabases:Providers:{n}:Type` | | Database provider type: `Qqwry` or `MaxMindGeoLite2City` |
-| `IpDatabases:Providers:{n}:Path` | | Local database file path for the provider |
-| `IpDatabases:Providers:{n}:Locale` | `zh-CN` | Preferred MaxMind localized name locale |
-| `RateLimiting:PerIpPerSecond` | `5` | Per-client IP requests per second |
-| `RateLimiting:GlobalPerSecond` | `10` | Global requests per second |
-| `IpDb:ReloadIntervalSeconds` | `60` | Database reload polling interval |
-| `IpDb:AutoUpdate` | `false` | Run the bundled database updater on startup and daily (enabled by Compose) |
+| `IpDatabases:DataDirectory` | `/data` | Managed database directory |
+| `IpDatabases:Providers:Qqwry:Enabled` | `false` | Enable the QQWry reader |
+| `IpDatabases:Providers:Qqwry:Path` | unset | Operator-managed file, never downloaded over |
+| `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Enable the bundled QQWry updater in Compose |
+| `DatabaseUpdate:Enabled` | `true` | Permit database downloads |
+| `DatabaseUpdate:Automatic` | `true` | Permit scheduled updates |
+| `RateLimiting:PerIpPerSecond` | `10` | Per-client IP requests per second |
+| `RateLimiting:GlobalPerSecond` | `100` | Global requests per second |
+| `IpDb:ReloadIntervalSeconds` | `60` | Current QQWry file polling interval |
 
 `IpDb:ReloadIntervalSeconds` must be positive. Invalid values fall back to the
 default interval and are logged as warnings.
-
-Example multi-provider configuration:
-
-```json
-{
-  "IpDatabases": {
-    "Providers": [
-      {
-        "Type": "Qqwry",
-        "Path": "/data/qqwry.dat"
-      },
-      {
-        "Type": "MaxMindGeoLite2City",
-        "Path": "/data/GeoLite2-City.mmdb",
-        "Locale": "zh-CN"
-      }
-    ]
-  }
-}
-```
 
 ## Health Checks
 
@@ -157,7 +137,6 @@ used by Docker Compose and the VM deployment script.
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - A copy of `qqwry.dat` (available from [metowolf/qqwry.dat](https://github.com/metowolf/qqwry.dat))
-- Optional: a MaxMind GeoLite2 City `.mmdb` file and MaxMind license key for automated updates
 
 ### Run Locally
 
@@ -166,14 +145,15 @@ used by Docker Compose and the VM deployment script.
 git clone https://github.com/ediwang/IPInfo.git
 cd IPInfo
 
-# Point DBPath at a local qqwry.dat file
-DBPath=/path/to/qqwry.dat dotnet run --project src/IPInfo.csproj
+export IpDatabases__Providers__Qqwry__Enabled=true
+IpDatabases__Providers__Qqwry__Path=/path/to/qqwry.dat dotnet run --project src/IPInfo.csproj
 ```
 
 On PowerShell:
 
 ```powershell
-$env:DBPath = "E:\path\to\qqwry.dat"
+$env:IpDatabases__Providers__Qqwry__Enabled = "true"
+$env:IpDatabases__Providers__Qqwry__Path = "E:\path\to\qqwry.dat"
 dotnet run --project src\IPInfo.csproj
 ```
 
@@ -189,7 +169,8 @@ curl http://localhost:5163/health/ready
 ### Run with Docker
 
 ```bash
-docker run -d -p 8080:8080 -v /path/to/qqwry.dat:/data/qqwry.dat:ro ediwang/ipinfo
+docker build -t ipinfo:local -f src/Dockerfile src
+docker run -d -p 8080:8080 -e IpDatabases__Providers__Qqwry__Enabled=true -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
 ```
 
 ### Run with Docker Compose
@@ -210,20 +191,14 @@ docker compose ps
 curl http://localhost:8000/health/ready
 ```
 
-`compose.yaml` enables QQWry and MaxMind GeoLite2 City. Set
-`MAXMIND_LICENSE_KEY` in the shell or environment file before running compose so
-the updater can download `GeoLite2-City.mmdb`. `QQWRY_URL` and
-`GEOLITE2_CITY_URL` can override the download sources when passed to the
-container. The updater keeps the old database if a download fails and replaces
+`compose.yaml` enables QQWry. Set `QQWRY_URL` to override its download source.
+The updater keeps the old database if a download fails and replaces
 changed files atomically. The API hot-reloads the new files without restarting.
 
 | Updater setting | Default | Purpose |
 |----------------|---------|---------|
-| `DATABASES` | `qqwry,geolite2-city` | Databases to update, in order |
 | `SCHEDULE_TIME` | `03:00` | Daily update time in the host's local timezone |
 | `QQWRY_URL` | Latest QQWry release | Optional QQWry download URL |
-| `MAXMIND_LICENSE_KEY` | Empty | Required for GeoLite2 City unless a URL is supplied |
-| `GEOLITE2_CITY_URL` | MaxMind URL from the license key | Optional GeoLite2 City tar.gz URL |
 
 ### Deploy to a VM
 

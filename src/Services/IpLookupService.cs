@@ -1,4 +1,5 @@
 using IPInfo.Models;
+using IPInfo.Providers;
 using System.Net;
 
 namespace IPInfo.Services;
@@ -15,9 +16,9 @@ internal sealed class IpLookupService(
             QueryIp = ip.ToString(),
             ClientIpV4 = clientIp?.IpV4?.ToString(),
             ClientIpV6 = clientIp?.IpV6?.ToString(),
-            Country = locations.Select(location => location.Country).ToArray(),
-            Area = locations.Select(location => location.Area).ToArray(),
-            Isp = locations.Select(location => location.Isp).ToArray()
+            Country = locations.Select(location => location?.Location?.UnstructuredLocation ?? string.Empty).ToArray(),
+            Area = CreateEmptyValues(),
+            Isp = locations.Select(location => location?.Network?.Isp ?? string.Empty).ToArray()
         };
     }
 
@@ -34,26 +35,24 @@ internal sealed class IpLookupService(
         };
     }
 
-    private ProviderIpLocation[] LookupAll(IPAddress ip)
+    private ProviderRecord?[] LookupAll(IPAddress ip)
     {
-        var results = new ProviderIpLocation[databases.Count];
+        var results = new ProviderRecord?[databases.Count];
         for (var i = 0; i < databases.Providers.Count; i++)
         {
             var provider = databases.Providers[i];
-            if (!provider.IsAvailable)
+            if (!provider.IsAvailableFor(ip.AddressFamily))
             {
-                results[i] = ProviderIpLocation.Empty;
                 continue;
             }
 
             try
             {
-                results[i] = provider.Lookup(ip);
+                results[i] = provider.LookupBoth(ip);
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Configured IP database provider at index {Index} failed to resolve {Ip}.", i, ip);
-                results[i] = ProviderIpLocation.Empty;
             }
         }
 

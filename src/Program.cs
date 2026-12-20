@@ -1,14 +1,16 @@
+using IPInfo.Configuration;
 using IPInfo.Endpoints;
 using IPInfo.Middleware;
 using IPInfo.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using System.Reflection;
 using System.Threading.RateLimiting;
 
 var version = typeof(Program).Assembly
-    .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()
+    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
     ?.InformationalVersion ?? "unknown";
 Console.WriteLine($"IPInfo v{version}");
 
@@ -21,38 +23,7 @@ builder.Logging.AddSimpleConsole(options =>
 });
 
 // ── IP Databases ─────────────────────────────────────────────────
-var ipDatabaseProviders = IpDatabaseOptions.GetProviders(builder.Configuration);
-
-builder.Services.AddSingleton<IReadOnlyList<IIpLocationProvider>>(sp =>
-{
-    return ipDatabaseProviders.Select<IpDatabaseProviderOptions, IIpLocationProvider>(provider =>
-    {
-        if (provider.Type.Equals(IpDatabaseProviderTypes.Qqwry, StringComparison.OrdinalIgnoreCase))
-        {
-            return new QqwryDbProvider(
-                provider.Path,
-                sp.GetRequiredService<ILogger<QqwryDbProvider>>());
-        }
-
-        if (provider.Type.Equals(IpDatabaseProviderTypes.MaxMindGeoLite2City, StringComparison.OrdinalIgnoreCase))
-        {
-            return new MaxMindGeoLite2CityProvider(
-                provider.Path,
-                provider.Locale,
-                sp.GetRequiredService<ILogger<MaxMindGeoLite2CityProvider>>());
-        }
-
-        throw new InvalidOperationException($"Unsupported IP database provider type '{provider.Type}'.");
-    }).ToArray();
-});
-builder.Services.AddSingleton<IpDatabaseProviderCollection>();
-builder.Services.AddHostedService<IpDatabaseWatcher>();
-if (builder.Configuration.GetValue<bool>("IpDb:AutoUpdate"))
-{
-    builder.Services.AddHostedService<IpDatabaseUpdater>();
-}
-builder.Services.AddSingleton<IpLookupService>();
-builder.Services.AddSingleton<DbAvailabilityLogState>();
+builder.Services.AddIpInfoServices();
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
     .AddCheck<IpDatabaseHealthCheck>("ip-databases", tags: ["ready"]);
@@ -67,11 +38,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 // ── Rate Limiting ────────────────────────────────────────────────
-var perIpPerSecond = builder.Configuration.GetValue("RateLimiting:PerIpPerSecond", 5);
-var globalPerSecond = builder.Configuration.GetValue("RateLimiting:GlobalPerSecond", 10);
-
-builder.Services.AddRateLimiter(options =>
+builder.Services.AddRateLimiter();
+builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<IpInfoOptions>>((options, settings) =>
 {
+    var limits = settings.Value.RateLimiting;
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
@@ -85,7 +55,7 @@ builder.Services.AddRateLimiter(options =>
     // Global fixed-window limiter
     options.AddFixedWindowLimiter("global", opt =>
     {
-        opt.PermitLimit = globalPerSecond;
+        opt.PermitLimit = limits.GlobalPerSecond;
         opt.Window = TimeSpan.FromSeconds(1);
         opt.QueueLimit = 0;
     });
@@ -96,7 +66,7 @@ builder.Services.AddRateLimiter(options =>
         var ip = ClientIpResolver.ResolveClientIp(context)?.Address.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = perIpPerSecond,
+            PermitLimit = limits.PerIpPerSecond,
             Window = TimeSpan.FromSeconds(1),
             QueueLimit = 0
         });
@@ -109,7 +79,10 @@ builder.Services.AddProblemDetails();
 var app = builder.Build();
 
 app.UseForwardedHeaders();
-app.UseRateLimiter();
+if (app.Services.GetRequiredService<IOptions<IpInfoOptions>>().Value.RateLimiting.Enabled)
+{
+    app.UseRateLimiter();
+}
 app.UseIpDatabaseAvailabilityGate();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions

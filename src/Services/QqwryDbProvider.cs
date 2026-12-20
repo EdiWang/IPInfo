@@ -1,4 +1,6 @@
+using IPInfo.Providers;
 using System.Net;
+using System.Net.Sockets;
 
 namespace IPInfo.Services;
 
@@ -21,6 +23,10 @@ internal sealed class QqwryDbProvider : IIpLocationProvider
     // to guard against reading a partially-written file.
     private const long MinValidFileSizeBytes = 1 * 1024 * 1024; // 1 MB
     private const int MissingFileReloadsBeforeUnavailable = 3;
+
+    public string Id => ProviderIds.Qqwry;
+    public bool Supports(AddressFamily family) => family == AddressFamily.InterNetwork;
+    public bool IsAvailableFor(AddressFamily family) => Supports(family) && IsAvailable;
 
     public bool IsAvailable => _current is not null;
 
@@ -49,13 +55,12 @@ internal sealed class QqwryDbProvider : IIpLocationProvider
         );
     }
 
-    ProviderIpLocation IIpLocationProvider.Lookup(IPAddress ip)
+    public ProviderRecord LookupBoth(IPAddress address)
     {
-        var location = Query(ip);
-        return new ProviderIpLocation(
-            Country: location.Country,
-            Area: string.Empty,
-            Isp: location.Area);
+        var location = Query(address);
+        return new ProviderRecord(
+            new LocationRecord { UnstructuredLocation = location.Country },
+            new NetworkRecord(Isp: location.Area));
     }
 
     internal void TryReload()

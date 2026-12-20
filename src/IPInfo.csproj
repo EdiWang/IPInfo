@@ -8,6 +8,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<InternalsVisibleTo Include="IPInfo.Tests" />
+		<Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
 	</ItemGroup>
 	<ItemGroup>
 	  <PackageReference Include="MaxMind.GeoIP2" Version="6.2.0" />

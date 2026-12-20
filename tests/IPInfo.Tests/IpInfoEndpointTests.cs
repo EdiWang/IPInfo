@@ -1,3 +1,5 @@
+using IPInfo.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
@@ -8,6 +10,33 @@ namespace IPInfo.Tests;
 
 public sealed class IpInfoEndpointTests
 {
+    [Fact]
+    public async Task NoConfiguredReader_StartsButCannotServeLocations()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("DatabaseUpdate:Enabled", "false"));
+        using var client = factory.CreateClient();
+        using var live = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
+        using var ready = await client.GetAsync("/health/ready", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+    }
+
+    [Fact]
+    public async Task DisabledRateLimiter_DoesNotRejectRepeatedQueries()
+    {
+        using var file = TestQqwryDatabase.WriteTempFile(
+            TestQqwryDatabase.CreateNormalDb("Shanghai", "ISP", padToProviderMinimum: true));
+        using var factory = CreateFactory(file.Path, perIpPerSecond: 1)
+            .WithWebHostBuilder(builder => builder.UseSetting("RateLimiting:Enabled", "false"));
+        using var client = factory.CreateClient();
+        for (var i = 0; i < 3; i++)
+        {
+            using var response = await client.GetAsync("/ip/1.1.1.8", TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
     [Fact]
     public async Task GetSpecificIp_ReturnsLocation_WhenDatabaseIsAvailable()
     {
@@ -34,7 +63,13 @@ public sealed class IpInfoEndpointTests
             TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
         using var secondFile = TestQqwryDatabase.WriteTempFile(
             TestQqwryDatabase.CreateNormalDb("United States 2", "Provider 2", padToProviderMinimum: true));
-        using var factory = CreateFactory([firstFile.Path, secondFile.Path]);
+        using var factory = CreateFactory(firstFile.Path).WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<IReadOnlyList<IIpLocationProvider>>(
+                [
+                    new QqwryDbProvider(firstFile.Path, NullLogger<QqwryDbProvider>.Instance),
+                    new QqwryDbProvider(secondFile.Path, NullLogger<QqwryDbProvider>.Instance)
+                ])));
         using var client = factory.CreateClient();
 
         var result = await client.GetFromJsonAsync<IpLocationResponse>(
@@ -224,24 +259,9 @@ public sealed class IpInfoEndpointTests
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
-                builder.UseSetting("DBPath", dbPath);
-                builder.UseSetting("RateLimiting:PerIpPerSecond", perIpPerSecond.ToString());
-                builder.UseSetting("RateLimiting:GlobalPerSecond", "1000");
-                builder.UseSetting("IpDb:ReloadIntervalSeconds", "3600");
-            });
-    }
-
-    private static WebApplicationFactory<Program> CreateFactory(string[] qqwryPaths, int perIpPerSecond = 1000)
-    {
-        return new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                for (var i = 0; i < qqwryPaths.Length; i++)
-                {
-                    builder.UseSetting($"IpDatabases:Providers:{i}:Type", "Qqwry");
-                    builder.UseSetting($"IpDatabases:Providers:{i}:Path", qqwryPaths[i]);
-                }
-
+                builder.UseSetting("IpDatabases:Providers:Qqwry:Enabled", "true");
+                builder.UseSetting("IpDatabases:Providers:Qqwry:Path", dbPath);
+                builder.UseSetting("DatabaseUpdate:Enabled", "false");
                 builder.UseSetting("RateLimiting:PerIpPerSecond", perIpPerSecond.ToString());
                 builder.UseSetting("RateLimiting:GlobalPerSecond", "1000");
                 builder.UseSetting("IpDb:ReloadIntervalSeconds", "3600");

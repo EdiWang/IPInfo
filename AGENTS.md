@@ -7,7 +7,7 @@ subdirectory.
 ## Project Overview
 
 IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 location
-data from local QQWry and MaxMind GeoLite2 City database files.
+data from a local QQWry database. See PLAN.md for the 3.0 target and batch status.
 
 Core behaviors:
 
@@ -79,7 +79,7 @@ dotnet run
 The app targets `net10.0`. Do not downgrade the target framework or Docker base
 images unless the user explicitly asks for that migration.
 
-Local runs need a QQWry database file. By default the app reads:
+For B1, enable QQWry to run local queries. With no explicit file path the reader uses:
 
 ```text
 /data/qqwry.dat
@@ -88,14 +88,15 @@ Local runs need a QQWry database file. By default the app reads:
 Override it with configuration, for example:
 
 ```powershell
-$env:DBPath = "E:\path\to\qqwry.dat"
+$env:IpDatabases__Providers__Qqwry__Enabled = "true"
+$env:IpDatabases__Providers__Qqwry__Path = "E:\path\to\qqwry.dat"
 dotnet run --project src\IPInfo.csproj
 ```
 
 Rate limiting defaults live in `src/appsettings.json`:
 
-- `RateLimiting:PerIpPerSecond` defaults to `5`.
-- `RateLimiting:GlobalPerSecond` defaults to `10`.
+- `RateLimiting:PerIpPerSecond` defaults to `10`.
+- `RateLimiting:GlobalPerSecond` defaults to `100`.
 
 Database reload polling can be configured with:
 
@@ -186,7 +187,8 @@ When endpoint behavior changes, verify manually with a real or fixture
 `qqwry.dat`:
 
 ```powershell
-$env:DBPath = "E:\path\to\qqwry.dat"
+$env:IpDatabases__Providers__Qqwry__Enabled = "true"
+$env:IpDatabases__Providers__Qqwry__Path = "E:\path\to\qqwry.dat"
 dotnet run --project src\IPInfo.csproj
 ```
 

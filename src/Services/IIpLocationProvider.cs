@@ -1,19 +1,12 @@
-using System.Net;
+using IPInfo.Providers;
 
 namespace IPInfo.Services;
 
-internal interface IIpLocationProvider
+internal interface IIpLocationProvider : ICombinedProvider
 {
     bool IsAvailable { get; }
-
-    ProviderIpLocation Lookup(IPAddress ip);
 
     DbFileInfo GetFileInfo();
 
     void TryReload();
-}
-
-internal sealed record ProviderIpLocation(string Country, string Area, string Isp)
-{
-    public static ProviderIpLocation Empty { get; } = new(string.Empty, string.Empty, string.Empty);
 }

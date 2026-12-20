@@ -48,14 +48,13 @@ echo "Pulling images from ACR..."
 docker compose pull
 
 docker stop ipinfo-updater >/dev/null 2>&1 || true
-for database in qqwry.dat GeoLite2-City.mmdb; do
-  for suffix in "" .sha256 .version .updated_at; do
-    old_file="${DEPLOY_DIR}/${database}${suffix}"
-    new_file="${IPINFO_DATA_DIR}/${database}${suffix}"
-    if [ -f "${old_file}" ] && [ ! -e "${new_file}" ]; then
-      mv "${old_file}" "${new_file}"
-    fi
-  done
+database=qqwry.dat
+for suffix in "" .sha256 .version .updated_at; do
+  old_file="${DEPLOY_DIR}/${database}${suffix}"
+  new_file="${IPINFO_DATA_DIR}/${database}${suffix}"
+  if [ -f "${old_file}" ] && [ ! -e "${new_file}" ]; then
+    mv "${old_file}" "${new_file}"
+  fi
 done
 
 docker run --rm --user root --entrypoint /bin/sh \

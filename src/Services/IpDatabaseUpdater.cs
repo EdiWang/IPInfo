@@ -1,3 +1,5 @@
+using IPInfo.Configuration;
+using Microsoft.Extensions.Options;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -6,12 +8,19 @@ namespace IPInfo.Services;
 internal sealed class IpDatabaseUpdater(
     IpDatabaseProviderCollection databases,
     IConfiguration configuration,
+    IOptions<IpInfoOptions> settings,
     ILogger<IpDatabaseUpdater> logger) : BackgroundService
 {
     private readonly TimeOnly _scheduleTime = GetScheduleTime(configuration, logger);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var options = settings.Value;
+        var source = options.IpDatabases.Providers.Qqwry;
+        if (!options.DatabaseUpdate.Enabled || !options.DatabaseUpdate.Automatic ||
+            !source.Enabled || !source.AutoUpdate || source.Path is not null)
+            return;
+
         await RunUpdateAsync(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
@@ -41,10 +50,14 @@ internal sealed class IpDatabaseUpdater(
         try
         {
             logger.LogInformation("Running IP database update");
-            using var process = Process.Start(new ProcessStartInfo("/bin/bash", "/app/update.sh")
+            var start = new ProcessStartInfo("/bin/bash", "/app/update.sh")
             {
                 UseShellExecute = false
-            }) ?? throw new InvalidOperationException("Could not start the IP database updater.");
+            };
+            start.Environment["DATA_DIR"] = settings.Value.IpDatabases.DataDirectory;
+            if (settings.Value.IpDatabases.Providers.Qqwry.DownloadUrl is { } url)
+                start.Environment["QQWRY_URL"] = url;
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the IP database updater.");
 
             try
             {
