@@ -44,6 +44,39 @@ internal sealed class ReaderFixtures : IDisposable
         return result;
     }
 
+    public static byte[] XdbWithEmptyRange(int family, string text)
+    {
+        var original = Xdb(family, text);
+        var addressSize = family == 4 ? 4 : 16;
+        var stride = 2 * addressSize + 6;
+        var first = ReadInt32LittleEndian(original.AsSpan(8));
+        var result = new byte[original.Length + stride];
+        original.CopyTo(result, 0);
+        original.AsSpan(first, stride).CopyTo(result.AsSpan(first + stride));
+        WriteInt32LittleEndian(result.AsSpan(12), first + stride);
+        for (var i = 256; i < 256 + 65536 * 8; i += 8)
+            WriteInt32LittleEndian(result.AsSpan(i + 4), result.Length);
+
+        // Split the full address space into an empty lower half and a named upper half.
+        if (family == 4)
+        {
+            result.AsSpan(first + addressSize, addressSize).Fill(255);
+            result[first + 2 * addressSize - 1] = 127;
+            result[first + stride] = 0;
+            result[first + stride + addressSize - 1] = 128;
+        }
+        else
+        {
+            result.AsSpan(first + addressSize, addressSize).Fill(255);
+            result[first + addressSize] = 127;
+            result[first + stride] = 128;
+            result.AsSpan(first + stride + 1, addressSize - 1).Clear();
+        }
+        WriteUInt16LittleEndian(result.AsSpan(first + 2 * addressSize), 0);
+        WriteInt32LittleEndian(result.AsSpan(first + 2 * addressSize + 2), first);
+        return result;
+    }
+
     public static byte[] City(string type = "DBIP-City-Lite", int family = 6, bool hit = true,
         double latitude = 0, double longitude = -90)
     {

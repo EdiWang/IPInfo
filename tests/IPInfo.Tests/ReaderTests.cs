@@ -145,6 +145,8 @@ public sealed class ReaderTests : IDisposable
     [InlineData("vector")]
     [InlineData("empty")]
     [InlineData("pointer")]
+    [InlineData("emptyPointerBeforeData")]
+    [InlineData("emptyPointerAfterData")]
     [InlineData("fields")]
     public void BadIPv4File_DoesNotDisableIPv6(string defect)
     {
@@ -156,6 +158,13 @@ public sealed class ReaderTests : IDisposable
             case "vector": bytes[256]++; break;
             case "empty": Array.Clear(bytes, 256, 65536 * 8); break;
             case "pointer": bytes[^1] = 255; break;
+            case "emptyPointerBeforeData":
+            case "emptyPointerAfterData":
+                bytes[^6] = 0;
+                bytes[^5] = 0;
+                BitConverter.GetBytes(defect == "emptyPointerBeforeData" ? 0 : BitConverter.ToInt32(bytes, 8) + 1)
+                    .CopyTo(bytes, bytes.Length - 4);
+                break;
         }
         if (defect != "missing")
             _options.Providers.Ip2Region.IPv4Path = _files.Write("4.xdb", bytes);
@@ -167,6 +176,25 @@ public sealed class ReaderTests : IDisposable
         Assert.True(provider.IsAvailableFor(V6.AddressFamily));
         Assert.Equal("Tokyo", provider.LookupLocation(V6)?.City?.Original);
         Assert.Throws<InvalidOperationException>(() => provider.LookupBoth(V4));
+    }
+
+    [Theory]
+    [InlineData(4, "1.1.1.1", "200.0.0.1")]
+    [InlineData(6, "::1", "9000::1")]
+    public void XdbWithEmptyPayloads_RemainsReadable(int family, string emptyAddress, string namedAddress)
+    {
+        var addressFamily = family == 4 ? AddressFamily.InterNetwork : AddressFamily.InterNetworkV6;
+        var emptyPath = _files.Write("empty.xdb", ReaderFixtures.Xdb(family, ""));
+        using (var empty = Ip2RegionProvider.OpenSearcher(emptyPath, addressFamily))
+        {
+            Assert.Null(Ip2RegionProvider.Parse(empty.Search(emptyAddress)).Location);
+            Assert.Null(Ip2RegionProvider.Parse(empty.Search(namedAddress)).Network);
+        }
+
+        var mixedPath = _files.Write("mixed.xdb", ReaderFixtures.XdbWithEmptyRange(family, "Japan|0|Tokyo|0|JP"));
+        using var mixed = Ip2RegionProvider.OpenSearcher(mixedPath, addressFamily);
+        Assert.Null(Ip2RegionProvider.Parse(mixed.Search(emptyAddress)).Location);
+        Assert.Equal("Tokyo", Ip2RegionProvider.Parse(mixed.Search(namedAddress)).Location?.City?.Original);
     }
 
     [Fact]

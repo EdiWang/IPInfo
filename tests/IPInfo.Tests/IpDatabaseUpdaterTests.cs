@@ -85,6 +85,22 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
     private static byte[] Xdb(int family) => ReaderFixtures.Xdb(family, "Japan|0|Tokyo|0|JP");
 
     [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    public async Task EmptyXdbPayloads_CanBeInstalledAndActivated(int family)
+    {
+        var updates = Create();
+        var key = family == 4 ? V4 : V6;
+        _http.Respond = (_, _) => Bytes(ReaderFixtures.Xdb(family, ""));
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(key, false, true, Token)).Result);
+        var provider = _providers!.All.OfType<ICombinedProvider>().Single();
+        var address = IPAddress.Parse(family == 4 ? "8.8.8.8" : "2001:4860:4860::8888");
+        Assert.True(provider.IsAvailableFor(address.AddressFamily));
+        Assert.Null(provider.LookupBoth(address).Location);
+        Assert.Null(provider.LookupBoth(address).Network);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Offline_DeniesEvenForcedRequestsAndCreatesNoFiles(bool automatic)

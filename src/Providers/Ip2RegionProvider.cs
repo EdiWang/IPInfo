@@ -91,7 +91,7 @@ internal sealed class Ip2RegionProvider : ICombinedProvider, IDisposable
         var first = ReadUInt32LittleEndian(header[8..]);
         var last = ReadUInt32LittleEndian(header[12..]);
         if (ReadUInt16LittleEndian(header) != 3 || ReadUInt16LittleEndian(header[16..]) != version ||
-            ReadUInt16LittleEndian(header[18..]) != 4 || first <= dataStart || first > last ||
+            ReadUInt16LittleEndian(header[18..]) != 4 || first < dataStart || first > last ||
             (last - first) % stride != 0 || last + (long)stride != stream.Length || stream.Length > Array.MaxLength)
             throw new InvalidDataException("Invalid XDB header, family or segment range.");
 
@@ -123,7 +123,7 @@ internal sealed class Ip2RegionProvider : ICombinedProvider, IDisposable
             {
                 var length = ReadUInt16LittleEndian(buffer[i..]);
                 var offset = ReadUInt32LittleEndian(buffer[(i + 2)..]);
-                if (length == 0 || offset < dataStart || offset + (long)length > first)
+                if (offset < dataStart || offset + (long)length > first)
                     throw new InvalidDataException("Invalid XDB data pointer.");
             }
         }

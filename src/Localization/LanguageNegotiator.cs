@@ -31,38 +31,38 @@ internal sealed class LanguageNegotiator(IOptions<IpInfoOptions> options)
             return new(fallback, true);
 
         var alternative = fallback == "en" ? "zh-CN" : "en";
-        var wildcard = 0d;
-        var fallbackListed = false;
-        var alternativeListed = false;
-        var best = -1d;
-        var selected = fallback;
-        foreach (var preference in preferences)
+        var languages = new[] { fallback, alternative };
+        var matches = new (int Specificity, double Quality, int Order)[languages.Length];
+        Array.Fill(matches, (-1, 0, int.MaxValue));
+
+        for (var index = 0; index < preferences.Count; index++)
         {
-            var quality = preference.Quality ?? 1;
-            if (preference.Value == "*")
+            var preference = preferences[index];
+            var range = preference.Value.ToString();
+            var tag = range == "*" ? null : Supported(range);
+            if (range != "*" && tag is null) continue;
+            var specificity = range == "*" ? 0 : 1 + range.Count(c => c == '-');
+            for (var language = 0; language < languages.Length; language++)
             {
-                wildcard = Math.Max(wildcard, quality);
-                continue;
+                if (range != "*" && tag != languages[language]) continue;
+                if (specificity > matches[language].Specificity)
+                    matches[language] = (specificity, preference.Quality ?? 1, index);
             }
-
-            var tag = Supported(preference.Value.ToString());
-            if (tag is null) continue;
-            fallbackListed |= tag == fallback;
-            alternativeListed |= tag == alternative;
-            if (quality <= 0 || quality <= best) continue;
-            best = quality;
-            selected = tag;
         }
 
-        if (wildcard > Math.Max(0, best))
-        {
-            if (!fallbackListed) return new(fallback, true);
-            if (!alternativeListed) return new(alternative, true);
-        }
+        // A specific range, including q=0, overrides a broader range.
+        var selected = Enumerable.Range(0, languages.Length)
+            .Where(i => matches[i].Specificity >= 0 && matches[i].Quality > 0)
+            .OrderByDescending(i => matches[i].Quality)
+            .ThenBy(i => matches[i].Order)
+            .ThenBy(i => i)
+            .Select(i => languages[i]).FirstOrDefault();
+        if (selected is not null) return new(selected, true);
 
-        if (best < 0 && fallbackListed && !alternativeListed)
-            selected = alternative;
-        return new(selected, true);
+        // With no acceptable match, prefer an unlisted language if available.
+        var unlisted = Enumerable.Range(0, languages.Length)
+            .FirstOrDefault(i => matches[i].Specificity < 0, -1);
+        return new(unlisted >= 0 ? languages[unlisted] : fallback, true);
     }
 
     internal static string? Supported(string value)
