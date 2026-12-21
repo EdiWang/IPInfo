@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B9 accepted. B10 operational pipeline implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
+**Current work** — B0 through B10 accepted. B11 Docker and Compose authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B10 complete. Wait for owner acceptance and authorization before B11.
+**Authorized scope** — B11 only. Wait for owner acceptance before B12.
 
 ### B0 evidence checklist
 
@@ -500,8 +500,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
-| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Awaiting acceptance |
-| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
+| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
+| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | In progress |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
@@ -516,7 +516,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Limits and diagnostics** — Resolve the peer once before rate limiting. Combine a global fixed window with per-client partitions for lookup, plain and metadata routes. Group IPv6 by /64 unless configured otherwise. `OperationMetrics.cs` uses the IPInfo meter and opt-in success logs. Suppress framework request URL logs and deduplicate failures and recovery by address family. See README.md for flags, metrics and response examples. Updated AGENTS.md and embedded OpenAPI 3.1.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 380/380 in both Debug and Release. All 380 Release tests also passed in the non-root Linux AMD64 runtime with external networking disabled and a test-only content root manifest for Linux. `OperationsTests.cs` covers the readiness matrix, private metadata, invalid stored versions, independent query logging flags, meter instruments, cross-client quotas, prefix lengths and probe exemptions. Docker build from src and `docker compose config -q` passed.
 - **Manual verification** — Isolated container with local generated QQWry data and automatic framework forwarding requested. Trusted resolution stopped at the first untrusted peer. Empty storage returned live 200 and ready 503. CLI installation brought readiness to Degraded 200, and /, /ip/plain and /ip/8.8.8.8 returned 200. The five-entry report excluded private mirror details. JSON console logs showed failure and recovery without the sample IPs, user agent or mirror token. A second run with five read-only fixtures returned Healthy. Independent validators checked the served OpenAPI document and actual responses from both probes, database info and an explicit IP lookup.
-- **Limitations and rollback** — The read-only Windows bind mount needed connection retries during Linux container startup. Measure startup separately in B12 before drawing performance conclusions. Tests used generated files without an external publisher or production deployment. Rebuild accepted B9 commit `95be101` to restore prior HTTP behavior. Data formats are unchanged. Record the B10 implementation commit on acceptance.
+- **Limitations and rollback** — The read-only Windows bind mount needed connection retries during Linux container startup. Measure startup separately in B12 before drawing performance conclusions. Tests used generated files without an external publisher or production deployment. Rebuild accepted B9 commit `95be101` to restore prior HTTP behavior. Data formats are unchanged. Accepted implementation `8696ed0`.
 
 ### B9 implementation and verification
 
