@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B10 accepted. B11 Docker and Compose implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
+**Current work** — B0 through B11 accepted. B12 integrated validation and performance authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B11 complete. Wait for owner acceptance and authorization before B12.
+**Authorized scope** — B12 only. Wait for owner acceptance before B13.
 
 ### B0 evidence checklist
 
@@ -501,8 +501,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
-| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Awaiting acceptance |
-| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
+| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Accepted |
+| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | In progress |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
 
@@ -516,7 +516,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Runtime** — `src/Dockerfile` uses the .NET 10 SDK and ASP.NET runtime with a writable /data directory for UID 1654 and no extra package installation. Prepare the bind mount before Compose startup. The image runs `src/Commands/ReadinessProbe.cs` before CLI or web host construction. It requests /health/ready on loopback port 8080 without proxies or redirects. HTTP 200 passes, including Degraded. Keep the internal port unchanged. Use Docker with HEALTHCHECK start-interval support.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 386/386 in Debug and Release. The Linux AMD64 non-root runtime passed all 386 Release tests with the test manifest adjusted for Linux. Includes probe success, redirect, failure, timeout and connection tests. Built the image from src and validated both Compose files with and without the example environment file.
 - **Manual verification** — Launched isolated Compose projects with a local image, no external networking and generated data. A loopback mirror populated four managed files and metadata records from an empty mount. Docker can show healthy before all downloads finish. Confirmed all four files with CLI status. A separate legacy root DAT remained unchanged. Recreating the container with downloads disabled preserved all four hashes. Five fixed files loaded from a read-only input mount with no writes to the data directory. Verified the image user, CA bundle, absence of curl, legacy updater and development settings, and a writable new Docker volume. With no data and downloads disabled the probe exited 1 and Docker reported unhealthy with shortened test intervals.
-- **Limitations and rollback** — No registry pull, publication, actual publisher access or production rollout. Use the documented local image override before the 3.x tag is published. B13 owns versioning and workflow changes. To roll back, stop the stack, preserve the data root, rebuild accepted commit `8696ed0` and restore its matching Compose settings with an explicit local image. Record the B11 implementation commit on acceptance.
+- **Limitations and rollback** — No registry pull, publication, actual publisher access or production rollout. Use the documented local image override before the 3.x tag is published. B13 owns versioning and workflow changes. To roll back, stop the stack, preserve the data root, rebuild accepted commit `8696ed0` and restore its matching Compose settings with an explicit local image. Accepted implementation `197f1bf`.
 
 ### B10 implementation and verification
 
