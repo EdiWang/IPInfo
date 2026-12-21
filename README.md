@@ -164,15 +164,48 @@ apply the framework's automatic forwarding pass.
 | `IpDatabases:Providers:Ip2Region:IPv6Path` | unset | IPv6 XDB v3 |
 | `IpDatabases:Providers:Qqwry:Enabled` | `false` | Enable the QQWry reader |
 | `IpDatabases:Providers:Qqwry:Path` | unset | Operator-managed file, never downloaded over |
-| `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Enable the bundled QQWry updater in Compose |
+| `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Allow automatic QQWry downloads (enabled by Compose) |
 | `DatabaseUpdate:Enabled` | `true` | Permit database downloads |
-| `DatabaseUpdate:Automatic` | `true` | Permit scheduled updates |
+| `DatabaseUpdate:Automatic` | `true` | Permit startup and periodic checks |
+| `DatabaseUpdate:DefaultIntervalHours` | `24` | Hours between successful checks |
+| `DatabaseUpdate:MaxConcurrentUpdates` | `2` | Maximum concurrent file updates |
 | `RateLimiting:PerIpPerSecond` | `10` | Per-client IP requests per second |
 | `RateLimiting:GlobalPerSecond` | `100` | Global requests per second |
 | `IpDb:ReloadIntervalSeconds` | `60` | Current QQWry file polling interval |
 
 `IpDb:ReloadIntervalSeconds` must be positive. Invalid values fall back to the
 default interval and are logged as warnings.
+
+### Database downloads
+
+The .NET background service checks managed files at startup and after the
+configured interval. Location data has priority over ASN. Database queries
+remain local. To prohibit all network checks and downloads, set
+`DatabaseUpdate__Enabled=false`. To stop only startup and periodic checks,
+set `DatabaseUpdate__Automatic=false`. Provider `AutoUpdate` switches are
+independent. Fixed paths are never download destinations.
+
+DB-IP City Lite and ASN Lite use monthly gzip-compressed MMDB files. The
+default sources use the published SHA-1 of the decompressed database when
+available. An unpublished UTC month keeps the local file or triggers one
+previous-month attempt on cold start. ip2region uses separate raw IPv4 and
+IPv6 XDB files. QQWry uses release metadata and the raw DAT asset. Conditional
+requests use ETag or Last-Modified when possible. SHA-256 comparisons prevent
+rewriting identical files. Failed checks back off independently per file.
+
+Override a single source with `IpDatabases:Providers:<name>:DownloadUrl` or
+use `IpDatabases:Providers:Ip2Region:IPv4DownloadUrl` and `IPv6DownloadUrl`.
+Use trusted HTTPS mirrors. DB-IP templates support `{yyyy-MM}`, `{yyyy}` and
+`{MM}`. A custom mirror must serve the same file format. Custom URLs bypass
+the default publisher metadata endpoints. Verify your rights to download
+and use each dataset before enabling automatic downloads.
+
+**B7 development snapshot.** Validated MMDB and XDB downloads are staged in
+each managed directory under `incoming/candidate.mmdb` or
+`incoming/candidate.xdb`. The running readers do not select staged files.
+Use fixed paths to serve these formats until B8 adds version publication
+and live activation. The existing QQWry reader still loads managed
+`/data/qqwry.dat` after a successful replacement.
 
 ## Health Checks
 
@@ -231,8 +264,8 @@ docker run -d -p 8080:8080 -e IpDatabases__Providers__DbIpCityLite__Enabled=fals
 
 ### Run with Docker Compose
 
-`compose.yaml` runs one container. The API starts the bundled updater when it
-starts and again each day at 03:00 in the host's local timezone. Database files
+`compose.yaml` runs one container. The API checks for updates on startup
+and every 24 hours by default. Database files
 are kept in `/opt/docker/ip-info/data` (or `IPINFO_DATA_DIR`) and mounted at
 `/data`. The API container runs as a non-root user, so prepare a writable data
 directory before using Compose directly:
@@ -247,14 +280,10 @@ docker compose ps
 curl http://localhost:8000/health/ready
 ```
 
-`compose.yaml` enables QQWry. Set `QQWRY_URL` to override its download source.
-The updater keeps the old database if a download fails and replaces
-changed files atomically. The API hot-reloads the new files without restarting.
-
-| Updater setting | Default | Purpose |
-|----------------|---------|---------|
-| `SCHEDULE_TIME` | `03:00` | Daily update time in the host's local timezone |
-| `QQWRY_URL` | Latest QQWry release | Optional QQWry download URL |
+`compose.yaml` enables QQWry only. Set
+`IpDatabases__Providers__Qqwry__DownloadUrl` in the Compose environment to
+use your own raw DAT source. Use `DatabaseUpdate__DefaultIntervalHours`
+to adjust the interval.
 
 ### Deploy to a VM
 

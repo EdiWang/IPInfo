@@ -16,8 +16,10 @@ services:
       IpDatabases__Providers__Ip2Region__Enabled: "false"
       IpDatabases__Providers__Qqwry__Enabled: "true"
       IpDatabases__Providers__Qqwry__AutoUpdate: "true"
-      QQWRY_URL: ${QQWRY_URL:-}
-      SCHEDULE_TIME: ${SCHEDULE_TIME:-03:00}
+      IpDatabases__Providers__Qqwry__DownloadUrl:
+      DatabaseUpdate__Enabled: ${DatabaseUpdate__Enabled:-true}
+      DatabaseUpdate__Automatic: ${DatabaseUpdate__Automatic:-true}
+      DatabaseUpdate__DefaultIntervalHours: ${DatabaseUpdate__DefaultIntervalHours:-24}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready >/dev/null || exit 1"]
       interval: 30s
@@ -28,8 +30,3 @@ services:
       - type: bind
         source: ${IPINFO_DATA_DIR:-/opt/docker/ip-info/data}
         target: /data
-      # Follow the VM's local timezone so "03:00" means 03:00 on the host.
-      - type: bind
-        source: /etc/localtime
-        target: /etc/localtime
-        read_only: true

@@ -1,4 +1,5 @@
 using IPInfo.Configuration;
+using IPInfo.DatabaseManagement;
 using IPInfo.Localization;
 using IPInfo.Providers;
 using IPInfo.Resolution;
@@ -16,6 +17,19 @@ internal static class ServiceRegistration
         services.AddSingleton<IReadOnlyList<INetworkProvider>>(sp =>
             sp.GetRequiredService<IpDatabaseProviderCollection>().All.OfType<INetworkProvider>().ToArray());
         services.AddHostedService<IpDatabaseWatcher>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddHttpClient(DatabaseDownloader.ClientName, client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("IPInfo/3.0");
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(30),
+            MaxAutomaticRedirections = 5
+        });
+        services.AddSingleton<DatabaseDownloader>();
+        services.AddSingleton<DatabaseUpdates>();
         services.AddHostedService<IpDatabaseUpdater>();
         services.AddSingleton<LookupResolver>();
         services.AddSingleton<LanguageNegotiator>();

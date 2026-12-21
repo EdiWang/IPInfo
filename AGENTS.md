@@ -55,7 +55,7 @@ Core behaviors:
   `application/problem+json` responses for middleware-level failures.
 - `src/Models/IpLookupResponse.cs` defines standard and detailed JSON.
 - Keep `src/Endpoints/openapi.json` and endpoint tests aligned with the routes.
-- `src/update.sh` downloads and atomically replaces configured database files.
+- `src/DatabaseManagement/` acquires and validates managed files.
 - `src/Services/IpDatabaseUpdater.cs` runs the updater in the API container.
 - `compose.yaml` runs a single API container with automatic database updates.
 - `deploy-vm.sh` migrates existing database files, prepares writable storage,
@@ -140,8 +140,8 @@ Database reload polling can be configured with:
   interval and log a warning instead of breaking the hosted service.
 - `QqwryDbProvider` rejects suspiciously small files to avoid reading partially
   written databases. Keep this protection when changing reload behavior.
-- The bundled updater writes to a temp file and uses `mv` for atomic
-  replacement. Keep that pattern; it works with the app-side reload guard.
+- The native updater writes temporary files beside their destination and uses
+  same-filesystem rename after validating the content. Never write to fixed paths.
 - Avoid logging secrets or full request payloads. Consider IP addresses in request paths.
 
 ## Docker And Deployment Notes
@@ -150,8 +150,8 @@ Database reload polling can be configured with:
 - `compose.yaml` expects `/opt/docker/ip-info/data` on the host and mounts it
   read-write at `/data` for the API container's non-root user.
 - The API container healthcheck calls `http://127.0.0.1:8080/health/ready`.
-- The API container's updater writes database files and companion metadata
-  such as `.sha256`, `.version`, and `.updated_at`.
+- B7 stages MMDB and XDB files in incoming directories. B8 owns version
+  metadata and live activation. Keep the current QQWry reload path until then.
 - Do not commit real database files, generated deployment data, or registry
   credentials.
 

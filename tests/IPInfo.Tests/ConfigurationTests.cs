@@ -147,6 +147,16 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
+    public void FixedFileCannotOverlapManagedQqwry()
+    {
+        using var services = Build(
+            ("IpDatabases:DataDirectory", "managed"),
+            ("IpDatabases:Providers:Qqwry:Enabled", "true"),
+            ("IpDatabases:Providers:DbIpCityLite:Path", "managed/qqwry.dat"));
+        Assert.Throws<OptionsValidationException>(() => Read(services));
+    }
+
+    [Fact]
     public void AliasedFilePathsAreRejected()
     {
         using var services = Build(

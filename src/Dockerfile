@@ -30,5 +30,4 @@ RUN dotnet publish "./IPInfo.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-COPY update.sh /app/update.sh
 ENTRYPOINT ["dotnet", "IPInfo.dll"]

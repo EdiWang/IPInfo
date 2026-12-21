@@ -80,7 +80,8 @@ internal static class IpInfoConfiguration
                     options.Automatic = bool.TryParse(setting.Value, out var automatic) ? automatic : throw Invalid(setting.Path);
                     break;
                 case "defaultintervalhours":
-                    options.DefaultIntervalHours = Positive(setting, options.DefaultIntervalHours);
+                    options.DefaultIntervalHours = Positive(setting, options.DefaultIntervalHours,
+                        (int)(TimeSpan.MaxValue.TotalHours / 1.1));
                     break;
                 case "maxconcurrentupdates":
                     options.MaxConcurrentUpdates = Positive(setting, options.MaxConcurrentUpdates);
@@ -96,9 +97,9 @@ internal static class IpInfoConfiguration
             }
         }
 
-        int Positive(IConfigurationSection setting, int fallback)
+        int Positive(IConfigurationSection setting, int fallback, int max = int.MaxValue)
         {
-            if (int.TryParse(setting.Value, out var value) && value > 0) return value;
+            if (int.TryParse(setting.Value, out var value) && value > 0 && value <= max) return value;
             logger.LogWarning("Invalid {OptionKey}, using {Fallback}", setting.Path, fallback);
             return fallback;
         }
@@ -189,6 +190,9 @@ internal static class IpInfoConfiguration
                 throw Invalid("IpDatabases:Providers", "A fixed path must name a database file.");
 
             var full = Path.GetFullPath(path);
+            if (catalog.Enabled.Any(p => p.Id == Qqwry && p.Files.Single().IsManaged) &&
+                full.Equals(Path.Combine(catalog.DataDirectory, "qqwry.dat"), comparison))
+                throw Invalid("IpDatabases:Providers", "A fixed path overlaps the managed QQWry file.");
             if (!paths.Add(full) || catalog.DataDirectory.Equals(full, comparison) ||
                 files.Any(other => other.IsManaged &&
                 (full.Equals(other.Directory, comparison) || full.StartsWith(other.Directory + Path.DirectorySeparatorChar, comparison))))

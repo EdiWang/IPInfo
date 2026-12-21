@@ -13,7 +13,7 @@ internal abstract class DbIpProvider : IDatabaseProvider, IDisposable
     protected DbIpProvider(ProviderDefinition definition, ILogger logger)
     {
         Id = definition.Id;
-        Database = new(definition.Files.Single(), ".mmdb", Open, logger);
+        Database = new(definition.Files.Single(), ".mmdb", path => Open(path, Id), logger);
     }
 
     public bool Supports(AddressFamily family) =>
@@ -23,13 +23,13 @@ internal abstract class DbIpProvider : IDatabaseProvider, IDisposable
     public IReadOnlyList<DbFileInfo> GetFileInfos() => [Database.Info];
     public void Dispose() => Database.Dispose();
 
-    private DatabaseReader Open(string path)
+    internal static DatabaseReader Open(string path, string id)
     {
         var reader = new DatabaseReader(path, MaxMind.Db.FileAccessMode.MemoryMapped);
         try
         {
             var metadata = reader.Metadata;
-            var expectedType = Id switch
+            var expectedType = id switch
             {
                 ProviderIds.City => metadata.DatabaseType == "DBIP-City-Lite",
                 ProviderIds.Asn => metadata.DatabaseType == "DBIP-ASN-Lite (compat=GeoLite2-ASN)",
@@ -41,7 +41,7 @@ internal abstract class DbIpProvider : IDatabaseProvider, IDisposable
             // Exercise the tree and decoder. A lookup miss is a valid result.
             foreach (var probe in new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("2001:4860:4860::8888") })
             {
-                if (Id == ProviderIds.City) reader.TryCity(probe, out _);
+                if (id == ProviderIds.City) reader.TryCity(probe, out _);
                 else reader.TryAsn(probe, out _);
             }
             return reader;

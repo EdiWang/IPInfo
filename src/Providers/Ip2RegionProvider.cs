@@ -61,7 +61,7 @@ internal sealed class Ip2RegionProvider : ICombinedProvider, IDisposable
         return new(hasLocation ? location : null, fields[3] is "" or "0" ? null : new NetworkRecord(Isp: fields[3]));
     }
 
-    private static Searcher OpenSearcher(string path, AddressFamily family)
+    internal static Searcher OpenSearcher(string path, AddressFamily family)
     {
         using var file = File.OpenRead(path);
         Validate(file, family == AddressFamily.InterNetwork ? 4 : 6);

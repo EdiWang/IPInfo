@@ -21,7 +21,7 @@ internal sealed class QqwryDbProvider : ICombinedProvider
 
     // A valid QQWry.dat is several MB; reject anything suspiciously small
     // to guard against reading a partially-written file.
-    private const long MinValidFileSizeBytes = 1 * 1024 * 1024; // 1 MB
+    internal const long MinValidFileSizeBytes = 1 * 1024 * 1024; // 1 MB
     private const int MissingFileReloadsBeforeUnavailable = 3;
 
     public string Id => ProviderIds.Qqwry;
