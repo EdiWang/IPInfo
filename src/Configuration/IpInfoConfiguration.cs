@@ -1,3 +1,4 @@
+using IPInfo.Localization;
 using IPInfo.Networking;
 using IPInfo.Providers;
 using Microsoft.Extensions.Options;
@@ -33,15 +34,12 @@ internal static class IpInfoConfiguration
         BindSection(nameof(options.RateLimiting), options.RateLimiting);
         BindSection(nameof(options.QueryLogging), options.QueryLogging);
 
-        var language = options.Localization.DefaultLanguage;
-        if (string.Equals(language, "zh-CN", StringComparison.OrdinalIgnoreCase))
-            options.Localization.DefaultLanguage = "zh-CN";
-        else
+        var language = LanguageNegotiator.Supported(options.Localization.DefaultLanguage);
+        if (language is null)
         {
-            if (!string.Equals(language, "en", StringComparison.OrdinalIgnoreCase))
-                logger.LogWarning("Invalid Localization:DefaultLanguage, using en");
-            options.Localization.DefaultLanguage = "en";
+            logger.LogWarning("Invalid Localization:DefaultLanguage, using en");
         }
+        options.Localization.DefaultLanguage = language ?? "en";
 
         // Apply defaults after binding so user priority lists replace the defaults.
         var resolution = options.Resolution;

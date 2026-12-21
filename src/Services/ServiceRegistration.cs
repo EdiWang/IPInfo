@@ -1,4 +1,5 @@
 using IPInfo.Configuration;
+using IPInfo.Localization;
 using IPInfo.Providers;
 using IPInfo.Resolution;
 
@@ -17,6 +18,8 @@ internal static class ServiceRegistration
         services.AddHostedService<IpDatabaseWatcher>();
         services.AddHostedService<IpDatabaseUpdater>();
         services.AddSingleton<LookupResolver>();
+        services.AddSingleton<LanguageNegotiator>();
+        services.AddSingleton<LookupLocalizer>();
         services.AddSingleton<IpLookupService>();
         services.AddSingleton<DbAvailabilityLogState>();
         return services;

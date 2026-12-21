@@ -8,6 +8,8 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<InternalsVisibleTo Include="IPInfo.Tests" />
+		<EmbeddedResource Include="Localization/Data/places.tsv" />
+		<None Update="Localization/Data/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 		<Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
 	</ItemGroup>
 	<ItemGroup>
