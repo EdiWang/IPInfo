@@ -152,7 +152,7 @@ public sealed class ConfigurationTests
         using var services = Build(
             ("IpDatabases:DataDirectory", "managed"),
             ("IpDatabases:Providers:Qqwry:Enabled", "true"),
-            ("IpDatabases:Providers:DbIpCityLite:Path", "managed/qqwry.dat"));
+            ("IpDatabases:Providers:DbIpCityLite:Path", "managed/qqwry/operator.dat"));
         Assert.Throws<OptionsValidationException>(() => Read(services));
     }
 

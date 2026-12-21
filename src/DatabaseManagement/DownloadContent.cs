@@ -3,7 +3,6 @@ using IPInfo.Services;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography;
 
 namespace IPInfo.DatabaseManagement;
@@ -91,26 +90,28 @@ internal static class DownloadContent
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, token));
     }
 
-    public static long Validate(UpdateTarget target, string path)
+    public static long Validate(string provider, DatabaseFile database, string path)
     {
-        if (target.Monthly)
+        if (provider is ProviderIds.City or ProviderIds.Asn)
         {
-            using var reader = DbIpProvider.Open(path, target.Provider);
+            using var reader = DbIpProvider.Open(path, provider);
             return reader.Metadata.BuildDate.Ticks;
         }
-        if (target.Provider == ProviderIds.Ip2Region)
+        if (provider == ProviderIds.Ip2Region)
         {
-            using var reader = Ip2RegionProvider.OpenSearcher(path, target.File.Family);
-            using var file = File.OpenRead(path);
-            Span<byte> header = stackalloc byte[8];
-            file.ReadExactly(header);
-            return BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+            using var reader = Ip2RegionProvider.OpenSearcher(path, database.Family);
+            return XdbBuild(path);
         }
 
-        if (new FileInfo(path).Length < QqwryDbProvider.MinValidFileSizeBytes) throw new InvalidDataException();
-        var db = new QqwryDb(path);
-        db.ValidateIndex();
-        db.Query(IPAddress.Parse("8.8.8.8"));
+        QqwryDbProvider.Open(path);
         return 0;
+    }
+
+    internal static long XdbBuild(string path)
+    {
+        using var file = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[8];
+        file.ReadExactly(header);
+        return BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
     }
 }

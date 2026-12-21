@@ -43,49 +43,16 @@ public sealed class QqwryDbProviderTests
     }
 
     [Fact]
-    public void TryReload_KeepsCurrentDatabase_WhenReplacementFileIsTooSmall()
+    public void FixedFile_ChangesOnlyAfterRestart()
     {
-        using var file = TestQqwryDatabase.WriteTempFile(
-            TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
-        var provider = new QqwryDbProvider(file.Path, NullLogger<QqwryDbProvider>.Instance);
-
-        File.WriteAllBytes(file.Path, [1, 2, 3]);
-        provider.TryReload();
-
-        var result = provider.Query(IPAddress.Parse("1.1.1.8"));
-        Assert.True(provider.IsAvailable);
-        Assert.Equal("United States", result.Country);
-        Assert.Equal("Google LLC", result.Area);
-    }
-
-    [Fact]
-    public void TryReload_KeepsCurrentDatabase_WhenFileIsTemporarilyMissing()
-    {
-        using var file = TestQqwryDatabase.WriteTempFile(
-            TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
-        var provider = new QqwryDbProvider(file.Path, NullLogger<QqwryDbProvider>.Instance);
-
+        using var file = TestQqwryDatabase.WriteTempFile(TestQqwryDatabase.CreateNormalDb("Old", "ISP", true));
+        using var original = new QqwryDbProvider(file.Path, NullLogger<QqwryDbProvider>.Instance);
+        File.WriteAllBytes(file.Path, TestQqwryDatabase.CreateNormalDb("New", "ISP", true));
+        using var restarted = new QqwryDbProvider(file.Path, NullLogger<QqwryDbProvider>.Instance);
+        var ip = IPAddress.Parse("1.1.1.8");
+        Assert.Equal("Old", original.Query(ip).Country);
+        Assert.Equal("New", restarted.Query(ip).Country);
         File.Delete(file.Path);
-        provider.TryReload();
-
-        var result = provider.Query(IPAddress.Parse("1.1.1.8"));
-        Assert.True(provider.IsAvailable);
-        Assert.Equal("United States", result.Country);
-        Assert.Equal("Google LLC", result.Area);
-    }
-
-    [Fact]
-    public void TryReload_MarksDatabaseUnavailable_WhenFileStaysMissing()
-    {
-        using var file = TestQqwryDatabase.WriteTempFile(
-            TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
-        var provider = new QqwryDbProvider(file.Path, NullLogger<QqwryDbProvider>.Instance);
-
-        File.Delete(file.Path);
-        provider.TryReload();
-        provider.TryReload();
-        provider.TryReload();
-
-        Assert.False(provider.IsAvailable);
+        Assert.True(restarted.IsAvailable);
     }
 }

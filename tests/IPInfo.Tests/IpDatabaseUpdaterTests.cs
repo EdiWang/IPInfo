@@ -10,6 +10,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Xunit;
 using static IPInfo.Providers.ProviderIds;
 
@@ -25,8 +26,19 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
     private readonly FakeHttp _http = new();
     private IpDatabaseProviderCollection? _providers;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-    private string CityPath => Path.Combine(_files.Root, City, "incoming", "candidate.mmdb");
-    private string QqPath => Path.Combine(_files.Root, "qqwry.dat");
+    private string CityPath => ActivePath(City);
+    private string QqPath => ActivePath(Qqwry);
+    private string V4Directory => Path.Combine(_files.Root, Ip2Region, "ipv4");
+
+    private static DatabaseMetadata Metadata(string directory) =>
+        JsonSerializer.Deserialize<DatabaseMetadata>(File.ReadAllText(Path.Combine(directory, "metadata.json")),
+            JsonSerializerOptions.Web)!;
+
+    private string ActivePath(string id)
+    {
+        var directory = Path.Combine(_files.Root, id);
+        return Path.Combine(directory, Metadata(directory).CurrentFile ?? "missing");
+    }
 
     private sealed class Clock : TimeProvider
     {
@@ -58,7 +70,8 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
     {
         _options.IpDatabases.DataDirectory = _files.Root;
         var catalog = new ProviderCatalog(_options.IpDatabases);
-        _providers = new(catalog, NullLoggerFactory.Instance);
+        _providers?.Dispose();
+        _providers = new(catalog, NullLoggerFactory.Instance, Options.Create(_options), _clock);
         return new(catalog, Options.Create(_options), _providers, new DatabaseDownloader(_http, _clock),
             _clock, NullLogger<DatabaseUpdates>.Instance);
     }
@@ -153,7 +166,7 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
         Assert.Equal(TimeSpan.FromDays(1), first.Delay);
         Assert.Equal(UpdateResult.Unchanged, (await updates.RunAsync(id, true, false, Token)).Result);
         Assert.Equal([url, $"https://db-ip.com/db/download/ip-to-{product}-lite"], _http.Requests);
-        Assert.Equal(data, File.ReadAllBytes(Path.Combine(_files.Root, id, "incoming", "candidate.mmdb")));
+        Assert.Equal(data, File.ReadAllBytes(ActivePath(id)));
         Assert.Equal(UpdateResult.Unchanged, (await updates.RunAsync(id, false, true, Token)).Result);
         Assert.Equal(4, _http.Requests.Count);
     }
@@ -187,14 +200,13 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
     public async Task OlderXdbBuild_CannotReplaceNewerFileEvenWhenForced()
     {
         var updates = Create();
-        var path = Path.Combine(_files.Root, Ip2Region, "ipv4", "incoming", "candidate.xdb");
         var current = Xdb(4);
         current[4] = 2;
         _http.Respond = (_, _) => Bytes(current);
         Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(V4, true, false, Token)).Result);
         _http.Respond = (_, _) => Bytes(Xdb(4));
         Assert.Equal(UpdateResult.Failed, (await updates.RunAsync(V4, false, true, Token)).Result);
-        Assert.Equal(current, File.ReadAllBytes(path));
+        Assert.Equal(current, File.ReadAllBytes(Path.Combine(V4Directory, Metadata(V4Directory).CurrentFile!)));
     }
 
     [Fact]
@@ -268,7 +280,7 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
         Assert.Equal(UpdateResult.Failed, failure.Result);
         Assert.InRange(failure.Delay.TotalMinutes, 54, 66);
         Assert.Equal(data, File.ReadAllBytes(CityPath));
-        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(CityPath)!));
+        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(CityPath)!).Length);
     }
 
     [Fact]
@@ -320,8 +332,10 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
         qq.Enabled = qq.AutoUpdate = true;
         qq.DownloadUrl = "https://test.invalid/data";
         var previous = TestQqwryDatabase.CreateNormalDb("Test", "Original", true);
-        File.WriteAllBytes(QqPath, previous);
         var updates = Create();
+        _http.Respond = (_, _) => Bytes(previous);
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(Qqwry, true, false, Token)).Result);
+        _http.Requests.Clear();
         _http.Respond = (_, _) => Bytes(new byte[previous.Length]);
         Assert.Equal(UpdateResult.Failed, (await updates.RunAsync(Qqwry, true, false, Token)).Result);
         Assert.Equal(qq.DownloadUrl, Assert.Single(_http.Requests));
@@ -485,5 +499,142 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
         using var content = new ByteArrayContent(new byte[20]);
         content.Headers.ContentLength = 40;
         await Assert.ThrowsAsync<InvalidDataException>(() => DownloadContent.MetadataAsync(content, Token));
+    }
+
+    private async Task InstallCity(DatabaseUpdates updates, int latitude)
+    {
+        _http.Respond = (_, _) => Bytes(Gzip(ReaderFixtures.City(latitude: latitude)));
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(City, false, true, Token)).Result);
+        Assert.Equal(latitude, _providers!.Locations.OfType<DbIpCityProvider>().Single()
+            .LookupLocation(IPAddress.Parse("8.8.8.8"))!.Coordinates!.Latitude);
+    }
+
+    [Fact]
+    public async Task Revisions_RetainOnlyTwoAndRecoverDamagedCurrentOffline()
+    {
+        _options.IpDatabases.Providers.DbIpCityLite.DownloadUrl = "https://test.invalid/city";
+        var updates = Create();
+        await InstallCity(updates, 1);
+        var first = CityPath;
+        var directory = Path.GetDirectoryName(first)!;
+        var manual = Path.Combine(directory, "operator.mmdb");
+        File.Copy(first, manual);
+        await InstallCity(updates, 2);
+        var previous = CityPath;
+        await InstallCity(updates, 3);
+        var current = CityPath;
+        Assert.False(File.Exists(first));
+        Assert.Equal(Path.GetFileName(previous), Metadata(directory).PreviousFile);
+        Assert.Equal(2, Directory.GetFiles(directory, "ipinfo-*.mmdb").Length);
+        _providers!.Dispose();
+        // Still valid MMDB bytes, but the content digest no longer matches.
+        File.Copy(manual, current, true);
+        _options.DatabaseUpdate.Enabled = false;
+        Assert.Empty(Create().AutomaticKeys);
+        Assert.Equal(previous, CityPath);
+        Assert.True(Metadata(directory).RepairNeeded);
+        Assert.True(File.Exists(manual));
+        Assert.True(_providers.HasAnyAvailable);
+        _options.DatabaseUpdate.Enabled = true;
+        updates = Create();
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(City, true, false, Token)).Result);
+        Assert.False(Metadata(directory).RepairNeeded);
+        Assert.Equal(Path.GetFileName(previous), Metadata(directory).PreviousFile);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("corrupt")]
+    [InlineData("unsafe")]
+    [InlineData("before-commit")]
+    [InlineData("after-commit")]
+    public async Task Restart_RespectsCommittedPointerOrReconstructsVersions(string interruption)
+    {
+        _options.IpDatabases.Providers.DbIpCityLite.DownloadUrl = "https://test.invalid/city";
+        var updates = Create();
+        await InstallCity(updates, 1);
+        var first = CityPath;
+        var directory = Path.GetDirectoryName(first)!;
+        var pointer = Path.Combine(directory, "metadata.json");
+        var original = File.ReadAllBytes(pointer);
+        await InstallCity(updates, 2);
+        var second = CityPath;
+        _providers!.Dispose();
+        var temp = Path.Combine(directory, $"ipinfo-{Guid.NewGuid():N}.tmp");
+        File.WriteAllText(temp, "{");
+        switch (interruption)
+        {
+            case "missing": File.Delete(pointer); break;
+            case "corrupt": File.WriteAllText(pointer, "{"); break;
+            case "unsafe": File.WriteAllText(pointer, """{"currentFile":"../city.mmdb"}"""); break;
+            case "before-commit": File.WriteAllBytes(pointer, original); break;
+        }
+        Create();
+        Assert.False(File.Exists(temp));
+        var before = interruption == "before-commit";
+        Assert.Equal(before ? first : second, CityPath);
+        Assert.Equal(before ? null : Path.GetFileName(first), Metadata(directory).PreviousFile);
+        Assert.Equal(!before, File.Exists(second));
+        Assert.True(_providers.HasAnyAvailable);
+    }
+
+    [Fact]
+    public async Task PointerWriteFailure_PreservesLiveReaderAndRemovesCandidate()
+    {
+        var updates = Create();
+        _http.Respond = (_, _) => Bytes(Xdb(4));
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(V4, true, false, Token)).Result);
+        var pointer = Path.Combine(V4Directory, "metadata.json");
+        File.Delete(pointer);
+        Directory.CreateDirectory(pointer);
+        _http.Respond = (_, _) => Bytes(ReaderFixtures.Xdb(4, "Japan|0|Kyoto|0|JP"));
+        Assert.Equal(UpdateResult.Failed, (await updates.RunAsync(V4, true, false, Token)).Result);
+        Assert.Single(Directory.GetFiles(V4Directory));
+        Assert.Equal("Tokyo", _providers!.Locations.Single(p => p.Id == Ip2Region)
+            .LookupLocation(IPAddress.Parse("8.8.8.8"))!.City!.Original);
+    }
+
+    [Fact]
+    public async Task Restart_PreservesValidatorsAndFailures_CheckDoesNotRenewPublication()
+    {
+        _options.DatabaseUpdate.StaleWarningDays = 1;
+        _options.DatabaseUpdate.MaxAgeDays = 3;
+        var updates = Create();
+        var data = Xdb(4);
+        var published = _clock.Now.AddDays(-1);
+        BitConverter.GetBytes((uint)published.ToUnixTimeSeconds()).CopyTo(data, 4);
+        _http.Respond = (_, _) => Bytes(data, "\"one\"");
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(V4, true, false, Token)).Result);
+        var initial = Metadata(V4Directory);
+        Assert.Equal(published, initial.PublishedUtc);
+        Assert.Equal(_clock.Now, initial.InstalledUtc);
+        Assert.True(_providers!.HasAnyAvailable);
+        _http.Respond = (_, _) => Status(HttpStatusCode.InternalServerError);
+        await updates.RunAsync(V4, true, false, Token);
+        updates = Create();
+        await updates.RunAsync(V4, true, false, Token);
+        Assert.Equal(2, Metadata(V4Directory).ConsecutiveFailures);
+        _clock.Now = _clock.Now.AddDays(1);
+        string? conditional = null;
+        _http.Respond = (request, _) =>
+        {
+            conditional = request.Headers.IfNoneMatch.SingleOrDefault()?.Tag;
+            return Status(HttpStatusCode.NotModified);
+        };
+        Assert.Equal(UpdateResult.Unchanged, (await updates.RunAsync(V4, true, false, Token)).Result);
+        Assert.Equal("\"one\"", conditional);
+        var after = Metadata(V4Directory);
+        Assert.Equal(_clock.Now, after.LastSuccessfulCheckUtc);
+        Assert.Equal(initial.LastUpdateUtc, after.LastUpdateUtc);
+        Assert.Equal(0, after.ConsecutiveFailures);
+        _clock.Now = _clock.Now.AddDays(1);
+        Assert.False(_providers.HasAnyAvailable);
+        _http.Respond = (_, _) => Bytes(data);
+        Assert.Equal(UpdateResult.Unchanged, (await updates.RunAsync(V4, true, false, Token)).Result);
+        Assert.False(_providers.HasAnyAvailable);
+        Assert.Equal(published, Metadata(V4Directory).PublishedUtc);
+        _http.Respond = (_, _) => Bytes(Xdb(6));
+        Assert.Equal(UpdateResult.Downloaded, (await updates.RunAsync(V6, true, false, Token)).Result);
+        Assert.True(_providers.HasAnyAvailable);
     }
 }

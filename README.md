@@ -15,7 +15,7 @@ Forwarded addresses are ignored until trusted proxies are configured.
 - Supports reverse proxy environments via `X-Forwarded-For` header
 - Built-in rate limiting (per-IP and global)
 - Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
-- Hot-reloads QQWry files. Restart after replacing MMDB or XDB files
+- Activates managed downloads immediately. Restart after replacing a fixed file
 - Liveness and database readiness health checks
 - Docker-ready
 
@@ -171,10 +171,8 @@ apply the framework's automatic forwarding pass.
 | `DatabaseUpdate:MaxConcurrentUpdates` | `2` | Maximum concurrent file updates |
 | `RateLimiting:PerIpPerSecond` | `10` | Per-client IP requests per second |
 | `RateLimiting:GlobalPerSecond` | `100` | Global requests per second |
-| `IpDb:ReloadIntervalSeconds` | `60` | Current QQWry file polling interval |
-
-`IpDb:ReloadIntervalSeconds` must be positive. Invalid values fall back to the
-default interval and are logged as warnings.
+| `DatabaseUpdate:StaleWarningDays` | `90` | Warn once per loaded version at this publication age |
+| `DatabaseUpdate:MaxAgeDays` | unset | Stop using files at this publication age |
 
 ### Database downloads
 
@@ -200,12 +198,29 @@ Use trusted HTTPS mirrors. DB-IP templates support `{yyyy-MM}`, `{yyyy}` and
 the default publisher metadata endpoints. Verify your rights to download
 and use each dataset before enabling automatic downloads.
 
-**B7 development snapshot.** Validated MMDB and XDB downloads are staged in
-each managed directory under `incoming/candidate.mmdb` or
-`incoming/candidate.xdb`. The running readers do not select staged files.
-Use fixed paths to serve these formats until B8 adds version publication
-and live activation. The existing QQWry reader still loads managed
-`/data/qqwry.dat` after a successful replacement.
+### Versions and recovery
+
+Each managed directory contains immutable versions and a `metadata.json` file.
+The directories under the data root are `dbip-city-lite`, `dbip-asn-lite`,
+`ip2region/ipv4`, `ip2region/ipv6` and `qqwry`. Give each data root one writer.
+Reserve `ipinfo-*` filenames for the application. After validation the updater
+opens the new version, replaces the metadata atomically and switches live
+queries. Existing lookups finish on the old reader. The previous version
+remains available for startup recovery.
+
+At startup the service checks hashes and opens files with the appropriate
+reader. If the current file is damaged it loads the previous valid version
+and retries the source when automatic updates are permitted. Missing or
+unreadable metadata can be rebuilt from validated version files. Back up
+the entire directory to preserve check history.
+
+The age policy uses the MMDB or XDB build time or a dated QQWry release.
+Unknown publication dates stay usable. Installation time and successful
+checks never reset publication age. Fixed paths are read at startup only.
+Stop the service before replacing a mapped file or configure a new path
+and restart. Never edit an active file in place. To keep an existing
+`/data/qqwry.dat`, set `IpDatabases__Providers__Qqwry__Path=/data/qqwry.dat`.
+The updater leaves this legacy file untouched.
 
 ## Health Checks
 
@@ -220,7 +235,7 @@ used by Docker Compose and the VM deployment script.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- Local files for the enabled providers. The default readers expect the four files below. Compose uses QQWry only.
+- A writable data root for automatic downloads or local files for offline use. The examples below use four fixed paths. Compose uses QQWry only.
 
 ### Run Locally
 
@@ -259,7 +274,7 @@ curl http://localhost:5163/health/ready
 
 ```bash
 docker build -t ipinfo:local -f src/Dockerfile src
-docker run -d -p 8080:8080 -e IpDatabases__Providers__DbIpCityLite__Enabled=false -e IpDatabases__Providers__DbIpAsnLite__Enabled=false -e IpDatabases__Providers__Ip2Region__Enabled=false -e IpDatabases__Providers__Qqwry__Enabled=true -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
+docker run -d -p 8080:8080 -e IpDatabases__Providers__DbIpCityLite__Enabled=false -e IpDatabases__Providers__DbIpAsnLite__Enabled=false -e IpDatabases__Providers__Ip2Region__Enabled=false -e IpDatabases__Providers__Qqwry__Enabled=true -e IpDatabases__Providers__Qqwry__Path=/data/qqwry.dat -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
 ```
 
 ### Run with Docker Compose
@@ -318,9 +333,6 @@ Tests use generated MMDB, XDB and QQWry fixtures and do not require a real datab
 - Public addresses return 422 if no enabled location provider supports the
   address family, or 503 if all compatible files are unavailable. Invalid IP
   literals return 400. Special addresses return 200 even without database files.
-- If a previously loaded database briefly disappears during hot reload polling,
-  the API keeps serving from the in-memory database for a few consecutive checks
-  before marking the database unavailable.
 - In Docker Compose deployments, the API user owns the writable data directory.
 - `/health/live` stays available when the database is missing.
 - `/health/ready` returns unhealthy when any configured database is missing.

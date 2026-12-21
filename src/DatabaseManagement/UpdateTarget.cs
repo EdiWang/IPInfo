@@ -6,7 +6,7 @@ namespace IPInfo.DatabaseManagement;
 internal sealed record DownloadState(string Path, string Sha256, string? Version = null,
     string? ETag = null, DateTimeOffset? Modified = null, long Build = 0);
 
-internal sealed class UpdateTarget(string id, DatabaseFile file, bool automatic, string dataRoot)
+internal sealed class UpdateTarget(string id, DatabaseFile file, bool automatic, IManagedDatabase database)
 {
     public string Provider { get; } = id;
     public DatabaseFile File { get; } = file;
@@ -16,14 +16,9 @@ internal sealed class UpdateTarget(string id, DatabaseFile file, bool automatic,
         ? File.Family == AddressFamily.InterNetwork ? "ip2region-v4" : "ip2region-v6"
         : Provider;
 
-    // Version publication and live reader replacement belong to the storage layer.
-    // Only the existing QQWry reader already consumes a replaceable file.
-    public string Destination { get; } = id == ProviderIds.Qqwry
-        ? Path.Combine(dataRoot, "qqwry.dat")
-        : Path.Combine(file.Directory, "incoming", id == ProviderIds.Ip2Region ? "candidate.xdb" : "candidate.mmdb");
-
-    public DownloadState? Current { get; set; }
-    public int Failures { get; set; }
+    public IManagedDatabase Database { get; } = database;
+    public DownloadState? Current { get; set; } = database.Current;
+    public int Failures { get; set; } = database.Metadata.ConsecutiveFailures;
     public SemaphoreSlim Gate { get; } = new(1, 1);
 }
 

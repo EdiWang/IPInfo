@@ -11,13 +11,13 @@ internal sealed class Ip2RegionProvider : ICombinedProvider, IDisposable
     private readonly LocalDatabase<Searcher> _ipv4;
     private readonly LocalDatabase<Searcher> _ipv6;
 
-    public Ip2RegionProvider(ProviderDefinition definition, ILogger logger)
+    public Ip2RegionProvider(ProviderDefinition definition, ILogger logger, DatabaseStorage storage)
     {
         _ipv4 = Open(AddressFamily.InterNetwork);
         _ipv6 = Open(AddressFamily.InterNetworkV6);
 
         LocalDatabase<Searcher> Open(AddressFamily family) =>
-            new(definition.Files.Single(file => file.Family == family), ".xdb",
+            storage.Open(Id, definition.Files.Single(file => file.Family == family), ".xdb",
                 path => OpenSearcher(path, family), logger);
     }
 

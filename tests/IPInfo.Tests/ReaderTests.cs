@@ -1,4 +1,6 @@
 using IPInfo.Configuration;
+using IPInfo.DatabaseManagement;
+using System.Security.Cryptography;
 using IPInfo.Providers;
 using IPInfo.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -203,11 +205,56 @@ public sealed class ReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task XdbActivation_NewQueriesProceedWhileOldReaderDrains()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var file = new DatabaseFile(_files.Root, null, null, AddressFamily.InterNetwork);
+        using var database = new LocalDatabase<IP2Region.Net.XDB.Searcher>(file, ".xdb",
+            path => Ip2RegionProvider.OpenSearcher(path, file.Family), NullLogger.Instance,
+            ProviderIds.Ip2Region, new(), TimeProvider.System);
+
+        DownloadState Candidate(string city)
+        {
+            var bytes = ReaderFixtures.Xdb(4, $"Japan|0|{city}|0|JP");
+            return new(_files.Write(city + ".tmp", bytes), Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        }
+
+        database.Activate(Candidate("Tokyo"));
+        var first = database.Info.Path;
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = Task.Run(() => database.Read(reader =>
+        {
+            entered.SetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10), token));
+            return reader.Search(V4);
+        }), token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+        var activation = Task.Run(() => database.Activate(Candidate("Kyoto")), token);
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => database.Info.Path != first, TimeSpan.FromSeconds(5)));
+            Assert.False(activation.IsCompleted);
+            Assert.Contains("Kyoto", database.Read(reader => reader.Search(V4)));
+        }
+        finally
+        {
+            release.Set();
+        }
+        Assert.Contains("Tokyo", await read);
+        await activation;
+        database.Activate(Candidate("Osaka"));
+        Assert.False(File.Exists(first));
+        Assert.Contains("Osaka", database.Read(reader => reader.Search(V4)));
+    }
+
+    [Fact]
     public async Task Disposal_WaitsForInFlightRead()
     {
         var file = new DatabaseFile(_files.Root, _files.Write("test.mmdb", [1]), null, AddressFamily.Unspecified);
         using var stream = new MemoryStream();
-        using var database = new LocalDatabase<MemoryStream>(file, ".mmdb", _ => stream, NullLogger.Instance);
+        using var database = new LocalDatabase<MemoryStream>(file, ".mmdb", _ => stream, NullLogger.Instance,
+            ProviderIds.City, new(), TimeProvider.System);
         var token = TestContext.Current.CancellationToken;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var disposing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

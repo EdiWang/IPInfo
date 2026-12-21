@@ -10,10 +10,10 @@ internal abstract class DbIpProvider : IDatabaseProvider, IDisposable
     protected readonly LocalDatabase<DatabaseReader> Database;
     public string Id { get; }
 
-    protected DbIpProvider(ProviderDefinition definition, ILogger logger)
+    protected DbIpProvider(ProviderDefinition definition, ILogger logger, DatabaseStorage storage)
     {
         Id = definition.Id;
-        Database = new(definition.Files.Single(), ".mmdb", path => Open(path, Id), logger);
+        Database = storage.Open(Id, definition.Files.Single(), ".mmdb", path => Open(path, Id), logger);
     }
 
     public bool Supports(AddressFamily family) =>
@@ -54,8 +54,8 @@ internal abstract class DbIpProvider : IDatabaseProvider, IDisposable
     }
 }
 
-internal sealed class DbIpCityProvider(ProviderDefinition definition, ILogger logger)
-    : DbIpProvider(definition, logger), ILocationProvider
+internal sealed class DbIpCityProvider(ProviderDefinition definition, ILogger logger, DatabaseStorage storage)
+    : DbIpProvider(definition, logger, storage), ILocationProvider
 {
     public LocationRecord? LookupLocation(IPAddress address) => Database.Read(reader =>
     {
@@ -87,8 +87,8 @@ internal sealed class DbIpCityProvider(ProviderDefinition definition, ILogger lo
     }
 }
 
-internal sealed class DbIpAsnProvider(ProviderDefinition definition, ILogger logger)
-    : DbIpProvider(definition, logger), INetworkProvider
+internal sealed class DbIpAsnProvider(ProviderDefinition definition, ILogger logger, DatabaseStorage storage)
+    : DbIpProvider(definition, logger, storage), INetworkProvider
 {
     public NetworkRecord? LookupNetwork(IPAddress address) => Database.Read(reader =>
     {

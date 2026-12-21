@@ -78,9 +78,8 @@ internal sealed partial class DatabaseDownloader(IHttpClientFactory clients, Tim
         using var response = await GetAsync(client, url, conditional, token);
         if (response.StatusCode == HttpStatusCode.NotModified) return UpdateResult.Unchanged;
 
-        var destination = target.Destination;
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Directory.CreateDirectory(target.File.Directory);
+        var temp = VersionStore.TemporaryPath(target.File);
         try
         {
             await DownloadContent.SaveAsync(response.Content, temp, target.Monthly, token);
@@ -98,13 +97,12 @@ internal sealed partial class DatabaseDownloader(IHttpClientFactory clients, Tim
                 return UpdateResult.Unchanged;
             }
 
-            var build = DownloadContent.Validate(target, temp);
+            var build = DownloadContent.Validate(target.Provider, target.File, temp);
             if (build < previous?.Build || target.Monthly && string.CompareOrdinal(version, previous?.Version) < 0)
                 throw new InvalidDataException("Refusing an older database.");
 
             token.ThrowIfCancellationRequested();
-            File.Move(temp, destination, overwrite: true);
-            target.Current = new(destination, hash, version, tag, modified, build);
+            target.Database.Activate(new(temp, hash, version, tag, modified, build));
             return UpdateResult.Downloaded;
         }
         finally

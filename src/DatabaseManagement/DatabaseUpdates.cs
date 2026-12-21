@@ -2,7 +2,6 @@ using IPInfo.Configuration;
 using IPInfo.Providers;
 using IPInfo.Services;
 using Microsoft.Extensions.Options;
-using System.Globalization;
 
 namespace IPInfo.DatabaseManagement;
 
@@ -11,7 +10,6 @@ internal sealed record UpdateAttempt(UpdateResult Result, TimeSpan Delay);
 internal sealed class DatabaseUpdates
 {
     private readonly UpdateOptions _options;
-    private readonly IpDatabaseProviderCollection _databases;
     private readonly DatabaseDownloader _downloader;
     private readonly TimeProvider _time;
     private readonly ILogger<DatabaseUpdates> _logger;
@@ -23,14 +21,13 @@ internal sealed class DatabaseUpdates
         ILogger<DatabaseUpdates> logger)
     {
         _options = options.Value.DatabaseUpdate;
-        _databases = databases;
         _downloader = downloader;
         _time = time;
         _logger = logger;
         _slots = new SemaphoreSlim(_options.MaxConcurrentUpdates);
         _targets = catalog.Enabled.OrderBy(p => !p.Capabilities.HasFlag(Capability.Location))
             .SelectMany(p => p.Files.Where(f => f.IsManaged)
-                .Select(f => new UpdateTarget(p.Id, f, p.AutoUpdate, catalog.DataDirectory))).ToArray();
+                .Select(f => new UpdateTarget(p.Id, f, p.AutoUpdate, databases.Storage[f]))).ToArray();
     }
 
     public IEnumerable<string> AutomaticKeys => _options.Enabled && _options.Automatic
@@ -69,12 +66,14 @@ internal sealed class DatabaseUpdates
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10), _time);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, token);
-            if (target.Current is null || !File.Exists(target.Current.Path))
-                target.Current = await ExistingAsync(target, linked.Token);
+            target.Current = target.Database.Current;
+            if (target.Current is not null && !File.Exists(target.Current.Path))
+                target.Current = null;
 
-            var result = await _downloader.AcquireAsync(target, force, linked.Token);
-            if (result == UpdateResult.Downloaded && target.Provider == ProviderIds.Qqwry)
-                _databases.TryReloadAll(_logger);
+            var result = await _downloader.AcquireAsync(target, force || target.Database.Metadata.RepairNeeded ||
+                target.Current is not null && !target.Database.IsAvailable, linked.Token);
+            if (result == UpdateResult.Unchanged)
+                target.Database.RecordCheck(target.Current, 0);
             if (target.Failures > 0 || result == UpdateResult.Downloaded)
                 _logger.LogInformation("Database {Database} update completed: {Result}", target.Key, result);
             target.Failures = 0;
@@ -85,36 +84,12 @@ internal sealed class DatabaseUpdates
             token.ThrowIfCancellationRequested();
             var remote = ex as RemoteFailure;
             var failures = ++target.Failures;
-            var delay = RetryDelay(failures, target.Current is not null, interval, remote);
+            target.Database.RecordCheck(null, failures);
+            var delay = RetryDelay(failures, target.Database.IsAvailable, interval, remote);
             if (failures == 1 || (failures & (failures - 1)) == 0)
                 _logger.LogWarning("Database {Database} update failed ({Error}, HTTP {Status}), attempt {Attempt}. Retry in {Delay}",
                     target.Key, ex.GetType().Name, remote?.Status, failures, delay);
             return new(UpdateResult.Failed, delay);
-        }
-    }
-
-    private async Task<DownloadState?> ExistingAsync(UpdateTarget target, CancellationToken token)
-    {
-        var provider = _databases.All.Single(p => p.Id == target.Provider);
-        var active = provider.GetFileInfos().FirstOrDefault(info => info.IsAvailable &&
-            (target.Provider != ProviderIds.Ip2Region || Path.GetDirectoryName(info.Path) == target.File.Directory));
-        var path = active?.Path;
-        if (path is null && File.Exists(target.Destination)) path = target.Destination;
-        if (path is null || !File.Exists(path)) return null;
-
-        try
-        {
-            var build = DownloadContent.Validate(target, path);
-            var name = Path.GetFileNameWithoutExtension(path);
-            var month = target.Monthly && DateTime.TryParseExact(name, "yyyy-MM",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? name : null;
-            if (target.Monthly && month is null && build > 0)
-                month = new DateTime(build, DateTimeKind.Utc).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            return new(path, await DownloadContent.HashAsync(path, null, token), month, Build: build);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
-        {
-            return null;
         }
     }
 

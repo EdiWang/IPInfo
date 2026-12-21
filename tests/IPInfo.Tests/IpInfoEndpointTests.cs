@@ -333,7 +333,6 @@ public sealed class IpInfoEndpointTests
                 builder.UseSetting("DatabaseUpdate:Enabled", "false");
                 builder.UseSetting("RateLimiting:PerIpPerSecond", perIpPerSecond.ToString());
                 builder.UseSetting("RateLimiting:GlobalPerSecond", "1000");
-                builder.UseSetting("IpDb:ReloadIntervalSeconds", "3600");
             });
     }
 

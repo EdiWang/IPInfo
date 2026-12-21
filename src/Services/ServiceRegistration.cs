@@ -16,7 +16,6 @@ internal static class ServiceRegistration
         services.AddSingleton(sp => sp.GetRequiredService<IpDatabaseProviderCollection>().Locations);
         services.AddSingleton<IReadOnlyList<INetworkProvider>>(sp =>
             sp.GetRequiredService<IpDatabaseProviderCollection>().All.OfType<INetworkProvider>().ToArray());
-        services.AddHostedService<IpDatabaseWatcher>();
         services.AddSingleton(TimeProvider.System);
         services.AddHttpClient(DatabaseDownloader.ClientName, client =>
         {

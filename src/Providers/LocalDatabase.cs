@@ -1,74 +1,267 @@
+using IPInfo.Configuration;
+using IPInfo.DatabaseManagement;
 using IPInfo.Services;
-using System.Text.Json;
 
 namespace IPInfo.Providers;
 
-// A file owns its reader independently of other address families and providers.
-internal sealed class LocalDatabase<T> : IDisposable where T : class, IDisposable
+internal interface IManagedDatabase
 {
-    private readonly ReaderWriterLockSlim _gate = new();
-    private readonly DbFileInfo _info;
-    private T? _reader;
+    DownloadState? Current { get; }
+    DatabaseMetadata Metadata { get; }
+    bool IsAvailable { get; }
+    void Activate(DownloadState candidate);
+    void RecordCheck(DownloadState? state, int failures);
+}
 
-    public bool IsAvailable => Volatile.Read(ref _reader) is not null;
-    public DbFileInfo Info => _info with { IsAvailable = IsAvailable };
+internal sealed class DatabaseStorage(UpdateOptions options, TimeProvider time)
+{
+    private readonly Dictionary<DatabaseFile, IManagedDatabase> _managed = [];
+    public IManagedDatabase this[DatabaseFile file] => _managed[file];
 
-    public LocalDatabase(DatabaseFile file, string extension, Func<string, T> open, ILogger logger)
+    public LocalDatabase<T> Open<T>(string provider, DatabaseFile file, string extension,
+        Func<string, T> open, ILogger logger) where T : class
     {
-        var path = file.FixedPath ?? Path.Combine(file.Directory, "current" + extension);
-        try
-        {
-            if (file.IsManaged)
-                path = ResolveCurrent(file.Directory, extension);
+        var database = new LocalDatabase<T>(file, extension, open, logger, provider, options, time);
+        if (file.IsManaged) _managed.Add(file, database);
+        return database;
+    }
+}
 
-            var info = new FileInfo(path);
-            _info = new(path, info.Length, info.LastWriteTimeUtc, false);
-            _reader = open(path);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T : class
+{
+    private sealed class Generation(T reader, DbFileInfo info, long build, DateTimeOffset? published) : IDisposable
+    {
+        public T Reader => reader;
+        public DbFileInfo Info => info;
+        public long Build => build;
+        public DateTimeOffset? Published => published;
+        public int Users;
+        public bool Warned;
+        public void Dispose() => (reader as IDisposable)?.Dispose();
+    }
+
+    private readonly object _sync = new();
+    private readonly object _writer = new();
+    private readonly Func<string, T> _open;
+    private readonly ILogger _logger;
+    private readonly string _provider;
+    private readonly VersionStore _store;
+    private readonly UpdateOptions _options;
+    private readonly TimeProvider _time;
+    private readonly DbFileInfo _missing;
+    private Generation? _active;
+    private bool _disposed;
+
+    public DownloadState? Current { get; private set; }
+    public DatabaseMetadata Metadata { get; private set; } = new();
+    public bool IsAvailable { get { lock (_sync) return Usable(_active); } }
+    public DbFileInfo Info
+    {
+        get
         {
-            // Third-party decoders can throw different exceptions for corrupt inputs.
-            _info ??= new(path, 0, DateTime.MinValue, false);
-            logger.LogWarning("Unable to load {File} ({ErrorType}). Other databases remain active.",
-                Path.GetFileName(path), ex.GetType().Name);
+            lock (_sync) return _active is null ? _missing : _active.Info with { IsAvailable = Usable(_active) };
         }
     }
 
-    private static string ResolveCurrent(string directory, string extension)
+    public LocalDatabase(DatabaseFile file, string extension, Func<string, T> open, ILogger logger,
+        string provider, UpdateOptions options, TimeProvider time)
     {
-        using var stream = File.OpenRead(Path.Combine(directory, "metadata.json"));
-        using var metadata = JsonDocument.Parse(stream);
-        var name = metadata.RootElement.GetProperty("currentFile").GetString();
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(['/', '\\', ':']) >= 0 ||
-            !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Invalid managed database file name.");
+        _open = open;
+        _provider = provider;
+        _logger = logger;
+        _store = new(provider, file, extension, logger);
+        _options = options;
+        _time = time;
+        _missing = new(file.FixedPath ?? Path.Combine(file.Directory, "current" + extension), 0, DateTime.MinValue, false);
+        try
+        {
+            if (file.FixedPath is { } path)
+            {
+                _active = Prepare(path, null);
+            }
+            else Restore();
+            Usable(_active);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            logger.LogWarning("Unable to load {Provider} ({ErrorType}). Other databases remain active.",
+                provider, ex.GetType().Name);
+        }
+    }
 
-        return Path.Combine(directory, name);
+    private Generation Prepare(string path, DateTimeOffset? published)
+    {
+        var info = new FileInfo(path);
+        var details = new DbFileInfo(path, info.Length, info.LastWriteTimeUtc, true);
+        var reader = _open(path);
+        try
+        {
+            var build = reader switch
+            {
+                MaxMind.GeoIP2.DatabaseReader mmdb => mmdb.Metadata.BuildDate.Ticks,
+                IP2Region.Net.XDB.Searcher => DownloadContent.XdbBuild(path),
+                _ => 0
+            };
+            return new(reader, details, build, VersionStore.Publication(_provider, build, null) ?? published);
+        }
+        catch
+        {
+            (reader as IDisposable)?.Dispose();
+            throw;
+        }
+    }
+
+    private void Restore()
+    {
+        _store.Maintain(_store.CleanInterruptedWrites);
+        var saved = Metadata = _store.Load();
+        var names = new[] { saved.CurrentFile, saved.PreviousFile }.Concat(_store.Versions()).OfType<string>().Distinct();
+        string? previous = null;
+        foreach (var name in names)
+        {
+            try
+            {
+                // A newer file without a committed pointer is an interrupted publication.
+                if (saved.CurrentFile is { } committed && name != committed && name != saved.PreviousFile &&
+                    _store.IsNewer(name, committed)) continue;
+                var state = _store.Inspect(name, saved, validatePrevious: Current is not null);
+                if (Current is not null)
+                {
+                    previous = name;
+                    break;
+                }
+                var restored = _store.Describe(state, null, name == saved.CurrentFile ? saved.InstalledUtc : null);
+                // The release tag can change even when QQWry bytes are identical.
+                var published = name == saved.CurrentFile && saved.Sha256 == state.Sha256
+                    ? saved.PublishedUtc ?? restored.PublishedUtc : restored.PublishedUtc;
+                _active = Prepare(state.Path, published);
+                Current = state with { Build = _active.Build };
+                var fallback = saved.CurrentFile is not null && name != saved.CurrentFile;
+                if (fallback)
+                    _logger.LogWarning("Recovered {Provider} from a previous version. Repair pending.", saved.Provider);
+                Metadata = restored with
+                {
+                    PublishedUtc = _active.Published,
+                    LastCheckUtc = saved.LastCheckUtc, LastSuccessfulCheckUtc = saved.LastSuccessfulCheckUtc,
+                    ConsecutiveFailures = saved.ConsecutiveFailures, RepairNeeded = fallback || saved.RepairNeeded
+                };
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning("Rejected stored {Provider} version ({Error}).", saved.Provider, ex.GetType().Name);
+            }
+        }
+        if (Current is null) return;
+        Metadata = Metadata with { PreviousFile = previous };
+        _store.Maintain(() =>
+        {
+            if (Metadata != saved) _store.Save(Metadata);
+            _store.Prune(Metadata);
+        });
+    }
+
+    public void Activate(DownloadState candidate)
+    {
+        lock (_writer)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var now = _time.GetUtcNow();
+            var state = _store.PublishFile(candidate, now);
+            Generation? next = null;
+            DatabaseMetadata metadata;
+            try
+            {
+                var previous = Current is null ? null : File.Exists(Current.Path) ? Metadata.CurrentFile : Metadata.PreviousFile;
+                metadata = _store.Describe(state, previous, now) with
+                {
+                    LastCheckUtc = now, LastSuccessfulCheckUtc = now
+                };
+                next = Prepare(state.Path, metadata.PublishedUtc);
+                _store.Save(metadata);
+            }
+            catch
+            {
+                next?.Dispose();
+                _store.Maintain(() => File.Delete(state.Path));
+                throw;
+            }
+            Current = state;
+            Metadata = metadata;
+            Swap(next);
+            _store.Maintain(() => _store.Prune(metadata));
+        }
+    }
+
+    public void RecordCheck(DownloadState? state, int failures)
+    {
+        lock (_writer)
+        {
+            var now = _time.GetUtcNow();
+            Metadata = Metadata with { LastCheckUtc = now, ConsecutiveFailures = failures };
+            if (failures == 0 && state is not null)
+            {
+                Current = state;
+                Metadata = Metadata with
+                {
+                    Version = state.Version ?? Metadata.Version, LastSuccessfulCheckUtc = now,
+                    ETag = state.ETag, LastModified = state.Modified, RepairNeeded = false
+                };
+            }
+            _store.Maintain(() => _store.Save(Metadata));
+        }
+    }
+
+    private bool Usable(Generation? value)
+    {
+        if (value is null) return false;
+        if (value.Published is not { } date) return true;
+        var age = (_time.GetUtcNow() - date).TotalDays;
+        var expired = age >= _options.MaxAgeDays;
+        if (!value.Warned && (expired || age >= (_options.StaleWarningDays ?? 90)))
+        {
+            value.Warned = true;
+            _logger.LogWarning("Database {File} published {Publication} is stale. Expired: {Expired}",
+                Path.GetFileName(value.Info.Path), date, expired);
+        }
+        return !expired;
     }
 
     public TResult Read<TResult>(Func<T, TResult> lookup)
     {
-        _gate.EnterReadLock();
-        try
+        Generation snapshot;
+        lock (_sync)
         {
-            return lookup(_reader ?? throw new InvalidOperationException("Database unavailable."));
+            if (!Usable(_active)) throw new InvalidOperationException("Database unavailable.");
+            snapshot = _active!;
+            snapshot.Users++;
         }
+        try { return lookup(snapshot.Reader); }
         finally
         {
-            _gate.ExitReadLock();
+            lock (_sync)
+                if (--snapshot.Users == 0) Monitor.PulseAll(_sync);
         }
+    }
+
+    private void Swap(Generation? next)
+    {
+        Generation? old;
+        lock (_sync)
+        {
+            old = _active;
+            _active = next;
+            // New lookups can enter immediately while the retiring generation drains.
+            while (old is { Users: > 0 }) Monitor.Wait(_sync);
+        }
+        old?.Dispose();
     }
 
     public void Dispose()
     {
-        _gate.EnterWriteLock();
-        try
+        lock (_writer)
         {
-            Interlocked.Exchange(ref _reader, null)?.Dispose();
-        }
-        finally
-        {
-            _gate.ExitWriteLock();
+            _disposed = true;
+            Swap(null);
         }
     }
 }

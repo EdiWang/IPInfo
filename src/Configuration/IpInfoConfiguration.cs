@@ -190,9 +190,6 @@ internal static class IpInfoConfiguration
                 throw Invalid("IpDatabases:Providers", "A fixed path must name a database file.");
 
             var full = Path.GetFullPath(path);
-            if (catalog.Enabled.Any(p => p.Id == Qqwry && p.Files.Single().IsManaged) &&
-                full.Equals(Path.Combine(catalog.DataDirectory, "qqwry.dat"), comparison))
-                throw Invalid("IpDatabases:Providers", "A fixed path overlaps the managed QQWry file.");
             if (!paths.Add(full) || catalog.DataDirectory.Equals(full, comparison) ||
                 files.Any(other => other.IsManaged &&
                 (full.Equals(other.Directory, comparison) || full.StartsWith(other.Directory + Path.DirectorySeparatorChar, comparison))))

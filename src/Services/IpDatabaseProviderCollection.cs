@@ -1,3 +1,5 @@
+using IPInfo.Configuration;
+using Microsoft.Extensions.Options;
 using IPInfo.Providers;
 using System.Net.Sockets;
 
@@ -9,8 +11,12 @@ internal sealed class IpDatabaseProviderCollection : IDisposable
     public IReadOnlyList<IDatabaseProvider> All { get; }
     public IReadOnlyList<ILocationProvider> Locations { get; }
 
-    public IpDatabaseProviderCollection(ProviderCatalog catalog, ILoggerFactory loggers)
+    internal DatabaseStorage Storage { get; }
+
+    public IpDatabaseProviderCollection(ProviderCatalog catalog, ILoggerFactory loggers,
+        IOptions<IpInfoOptions>? options = null, TimeProvider? time = null)
     {
+        Storage = new(options?.Value.DatabaseUpdate ?? new(), time ?? TimeProvider.System);
         var providers = new List<IDatabaseProvider>();
         try
         {
@@ -18,12 +24,12 @@ internal sealed class IpDatabaseProviderCollection : IDisposable
             {
                 providers.Add(definition.Id switch
                 {
-                    ProviderIds.City => new DbIpCityProvider(definition, loggers.CreateLogger<DbIpCityProvider>()),
-                    ProviderIds.Asn => new DbIpAsnProvider(definition, loggers.CreateLogger<DbIpAsnProvider>()),
-                    ProviderIds.Ip2Region => new Ip2RegionProvider(definition, loggers.CreateLogger<Ip2RegionProvider>()),
+                    ProviderIds.City => new DbIpCityProvider(definition, loggers.CreateLogger<DbIpCityProvider>(), Storage),
+                    ProviderIds.Asn => new DbIpAsnProvider(definition, loggers.CreateLogger<DbIpAsnProvider>(), Storage),
+                    ProviderIds.Ip2Region => new Ip2RegionProvider(definition, loggers.CreateLogger<Ip2RegionProvider>(), Storage),
                     ProviderIds.Qqwry => new QqwryDbProvider(
-                        definition.Files.Single().FixedPath ?? Path.Combine(catalog.DataDirectory, "qqwry.dat"),
-                        loggers.CreateLogger<QqwryDbProvider>()),
+                        definition.Files.Single(),
+                        loggers.CreateLogger<QqwryDbProvider>(), Storage),
                     _ => throw new InvalidOperationException($"Unsupported provider '{definition.Id}'.")
                 });
             }
@@ -47,22 +53,6 @@ internal sealed class IpDatabaseProviderCollection : IDisposable
 
     public IReadOnlyList<DbFileInfo> GetFileInfos() =>
         All.SelectMany(provider => provider.GetFileInfos()).ToArray();
-
-    internal void TryReloadAll(ILogger logger)
-    {
-        // Only the legacy QQWry updater still uses polling.
-        foreach (var provider in All.OfType<QqwryDbProvider>())
-        {
-            try
-            {
-                provider.TryReload();
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to reload QQWry.");
-            }
-        }
-    }
 
     public void Dispose()
     {

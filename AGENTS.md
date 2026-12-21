@@ -21,7 +21,7 @@ Core behaviors:
   available.
 - The API supports reverse proxy scenarios with `X-Forwarded-For`.
 - The API has both global and per-client-IP fixed-window rate limits.
-- All readers load local files. Only QQWry supports hot reload at present.
+- All readers load local files. Managed files activate immediately. Fixed paths require restart.
 - In Compose, the API runs the bundled database updater on startup and daily.
 - Errors should be returned as RFC 7807-style Problem Details where practical.
 
@@ -37,16 +37,12 @@ Core behaviors:
 - `src/Services/QqwryDb.cs` parses the QQWry binary database. Treat this code
   carefully: it uses little-endian numeric reads, 24-bit offsets, and CP936
   string decoding.
-- `src/Services/QqwryDbProvider.cs` owns the current in-memory database and
-  atomically swaps it during reloads.
-- `src/Services/QqwryDbWatcher.cs` is the `BackgroundService` that polls for
-  database changes.
+- `src/Providers/LocalDatabase.cs` switches readers and drains active lookups.
+- `src/DatabaseManagement/VersionStore.cs` owns version files and metadata.
 - `src/Services/IpLookupService.cs` maps database results into the public API
   model.
 - `src/Services/ClientIpResolver.cs` centralizes caller IP resolution for
   endpoint handlers, logging, and rate-limiting partition keys.
-- `src/Services/IpDbReloadOptions.cs` validates database reload interval
-  configuration.
 - `src/Services/DbAvailabilityLogState.cs` prevents repeated per-request error
   logs while the database is unavailable.
 - `src/Services/QqwryDbHealthCheck.cs` implements the readiness dependency
@@ -80,13 +76,9 @@ dotnet run
 The app targets `net10.0`. Do not downgrade the target framework or Docker base
 images unless the user explicitly asks for that migration.
 
-See README.md for the default MMDB and XDB paths. For QQWry-only runs, disable the three default providers and enable QQWry. With no explicit file path the reader uses:
+See README.md for the default MMDB and XDB paths. For QQWry-only runs, disable the three default providers and enable QQWry. Managed QQWry versions live under `/data/qqwry/`.
 
-```text
-/data/qqwry.dat
-```
-
-Override it with configuration, for example:
+To read a fixed file, use the following configuration.
 
 ```powershell
 $env:IpDatabases__Providers__Qqwry__Enabled = "true"
@@ -98,10 +90,6 @@ Rate limiting defaults live in `src/appsettings.json`:
 
 - `RateLimiting:PerIpPerSecond` defaults to `10`.
 - `RateLimiting:GlobalPerSecond` defaults to `100`.
-
-Database reload polling can be configured with:
-
-- `IpDb:ReloadIntervalSeconds`, defaulting to `60` in code.
 
 ## Architecture Guidelines
 
@@ -136,8 +124,6 @@ Database reload polling can be configured with:
   `/health/live`.
 - `/db-info` is public, but must not expose the full configured database path.
   It should still return `503` when the database is unavailable.
-- Invalid `IpDb:ReloadIntervalSeconds` values should fall back to the default
-  interval and log a warning instead of breaking the hosted service.
 - `QqwryDbProvider` rejects suspiciously small files to avoid reading partially
   written databases. Keep this protection when changing reload behavior.
 - The native updater writes temporary files beside their destination and uses
@@ -150,8 +136,8 @@ Database reload polling can be configured with:
 - `compose.yaml` expects `/opt/docker/ip-info/data` on the host and mounts it
   read-write at `/data` for the API container's non-root user.
 - The API container healthcheck calls `http://127.0.0.1:8080/health/ready`.
-- B7 stages MMDB and XDB files in incoming directories. B8 owns version
-  metadata and live activation. Keep the current QQWry reload path until then.
+- Keep a current and previous version in each managed directory. Never poll
+  external files or modify an operator-supplied database.
 - Do not commit real database files, generated deployment data, or registry
   credentials.
 
