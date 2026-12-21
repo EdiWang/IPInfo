@@ -1,3 +1,4 @@
+using IPInfo.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
@@ -45,19 +46,19 @@ public sealed class IpInfoEndpointTests
         using var factory = CreateFactory(file.Path);
         using var client = factory.CreateClient();
 
-        var result = await client.GetFromJsonAsync<IpLocationResponse>(
+        var result = await client.GetFromJsonAsync<IpLookupResponse>(
             "/ip/1.1.1.8",
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
-        Assert.Equal("1.1.1.8", result.QueryIp);
-        Assert.Equal(["United States"], result.Country);
-        Assert.Equal([string.Empty], result.Area);
-        Assert.Equal(["Google LLC"], result.Isp);
+        Assert.Equal("1.1.1.8", result.Ip);
+        Assert.Equal("United States", result.Country);
+        Assert.Null(result.Region);
+        Assert.Equal("Google LLC", result.Isp);
     }
 
     [Fact]
-    public async Task GetSpecificIp_ReturnsOneLocationPerConfiguredProvider()
+    public async Task GetSpecificIp_MergesSourcesIntoASingleLocation()
     {
         using var firstFile = TestQqwryDatabase.WriteTempFile(
             TestQqwryDatabase.CreateNormalDb("United States", "Google LLC", padToProviderMinimum: true));
@@ -70,15 +71,16 @@ public sealed class IpInfoEndpointTests
         });
         using var client = factory.CreateClient();
 
-        var result = await client.GetFromJsonAsync<IpLocationResponse>(
+        var result = await client.GetFromJsonAsync<IpLookupResponse>(
             "/ip/1.1.1.8",
             TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
-        Assert.Equal("1.1.1.8", result.QueryIp);
-        Assert.Equal(["Example", "United States"], result.Country);
-        Assert.Equal(["Region City", string.Empty], result.Area);
-        Assert.Equal(["Provider 2", "Google LLC"], result.Isp);
+        Assert.Equal("1.1.1.8", result.Ip);
+        Assert.Equal("United States", result.Country);
+        Assert.Equal("Region", result.Region);
+        Assert.Equal("City", result.City);
+        Assert.Equal("Provider 2", result.Isp);
     }
 
     [Fact]
@@ -92,14 +94,13 @@ public sealed class IpInfoEndpointTests
         request.Headers.TryAddWithoutValidation("X-Forwarded-For", "1.1.1.8, 10.0.0.1");
 
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        var result = await response.Content.ReadFromJsonAsync<IpLocationResponse>(
+        var result = await response.Content.ReadFromJsonAsync<IpLookupResponse>(
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(result);
-        Assert.Equal("1.1.1.8", result.QueryIp);
-        Assert.Equal("1.1.1.8", result.ClientIpV4);
-        Assert.Null(result.ClientIpV6);
+        Assert.Equal("1.1.1.8", result.Ip);
+        Assert.Equal(4, result.IpVersion);
     }
 
     [Fact]
@@ -113,17 +114,17 @@ public sealed class IpInfoEndpointTests
         request.Headers.TryAddWithoutValidation("X-Forwarded-For", "2001:db8::8");
 
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        var result = await response.Content.ReadFromJsonAsync<IpLocationResponse>(
+        var result = await response.Content.ReadFromJsonAsync<IpLookupResponse>(
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(result);
-        Assert.Equal("2001:db8::8", result.QueryIp);
-        Assert.Null(result.ClientIpV4);
-        Assert.Equal("2001:db8::8", result.ClientIpV6);
-        Assert.Equal([string.Empty], result.Country);
-        Assert.Equal([string.Empty], result.Area);
-        Assert.Equal([string.Empty], result.Isp);
+        Assert.Equal("2001:db8::8", result.Ip);
+        Assert.Equal("documentation", result.IpType);
+        Assert.False(result.Found);
+        Assert.Null(result.Country);
+        Assert.Null(result.Region);
+        Assert.Null(result.Isp);
     }
 
     [Fact]
@@ -248,6 +249,7 @@ public sealed class IpInfoEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, secondSameClient.StatusCode);
+        Assert.True(secondSameClient.Headers.RetryAfter?.Delta > TimeSpan.Zero);
         Assert.Equal("application/problem+json", secondSameClient.Content.Headers.ContentType?.MediaType);
         Assert.Equal(HttpStatusCode.OK, thirdDifferentClient.StatusCode);
     }
@@ -267,16 +269,16 @@ public sealed class IpInfoEndpointTests
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "2606:4700:4700::1111");
         foreach (var path in new[] { "/", "/ip", "/ip/2606:4700:4700:0:0:0:0:1111" })
         {
-            var result = await client.GetFromJsonAsync<IpLocationResponse>(path, token);
+            var result = await client.GetFromJsonAsync<IpLookupResponse>(path, token);
             Assert.NotNull(result);
-            Assert.Equal("2606:4700:4700::1111", result.QueryIp);
-            Assert.Equal(result.QueryIp, result.ClientIpV6);
-            Assert.Equal(["", "Tokyo"], result.Area);
+            Assert.Equal("2606:4700:4700::1111", result.Ip);
+            Assert.Equal(6, result.IpVersion);
+            Assert.Equal("Tokyo", result.City);
         }
 
-        var special = await client.GetFromJsonAsync<IpLocationResponse>("/ip/fe80::1", token);
+        var special = await client.GetFromJsonAsync<IpLookupResponse>("/ip/fe80::1", token);
         Assert.NotNull(special);
-        Assert.Equal(["", ""], special.Area);
+        Assert.Null(special.City);
         using var unavailable = await client.GetAsync("/ip/8.8.8.8", token);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
     }
@@ -307,12 +309,14 @@ public sealed class IpInfoEndpointTests
             builder.UseSetting("ForwardedHeaders:Mode", "Trusted"));
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "8.8.8.8");
-        var result = await client.GetFromJsonAsync<IpLocationResponse>("/ip/::ffff:1.1.1.8",
+        var result = await client.GetFromJsonAsync<IpLookupResponse>("/ip/::ffff:1.1.1.8",
             TestContext.Current.CancellationToken);
         Assert.NotNull(result);
-        Assert.Equal("1.1.1.8", result.QueryIp);
-        Assert.Null(result.ClientIpV4);
-        Assert.Equal(["Test"], result.Country);
+        Assert.Equal("1.1.1.8", result.Ip);
+        Assert.Equal("ISP", result.Isp);
+        Assert.False(result.Found);
+        using var self = await client.GetAsync("/", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode);
     }
 
     private static WebApplicationFactory<Program> CreateFactory(string dbPath, int perIpPerSecond = 1000)
@@ -338,15 +342,5 @@ public sealed class IpInfoEndpointTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/ip/1.1.1.8");
         request.Headers.TryAddWithoutValidation("X-Forwarded-For", xForwardedFor);
         return client.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    private sealed class IpLocationResponse
-    {
-        public string QueryIp { get; init; } = string.Empty;
-        public string? ClientIpV4 { get; init; }
-        public string? ClientIpV6 { get; init; }
-        public string[] Country { get; init; } = [];
-        public string[] Area { get; init; } = [];
-        public string[] Isp { get; init; } = [];
     }
 }

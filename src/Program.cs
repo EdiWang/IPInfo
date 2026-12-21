@@ -38,6 +38,9 @@ builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<IpInfoOptio
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
+        var retry = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay)
+            ? Math.Max(1, (int)Math.Ceiling(delay.TotalSeconds)) : 1;
+        context.HttpContext.Response.Headers.RetryAfter = retry.ToString(System.Globalization.CultureInfo.InvariantCulture);
         await Results.Problem(
             type: "https://tools.ietf.org/html/rfc6585#section-4",
             title: "Too Many Requests",
@@ -70,6 +73,8 @@ builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<IpInfoOptio
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 var settings = app.Services.GetRequiredService<IOptions<IpInfoOptions>>().Value;
 var resolver = new ClientIpResolver(settings.ForwardedHeaders);

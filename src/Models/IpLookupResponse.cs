@@ -32,4 +32,8 @@ public sealed record DetailedIpLookupResponse : IpLookupResponse
     public required IReadOnlyList<LookupSource> Sources { get; init; }
 }
 
-public sealed record LookupSource(string Provider, string Status) : LookupFields;
+public sealed record LookupSource(string Provider, string Status) : LookupFields
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnstructuredLocation { get; init; }
+}

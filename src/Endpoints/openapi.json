@@ -1,0 +1,339 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "IPInfo",
+    "version": "3.0.0",
+    "description": "Offline single-address lookups. Examples are illustrative. [City Lite](https://db-ip.com/db/download/ip-to-city-lite) and [ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite) data by [DB-IP](https://db-ip.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit DB-IP and link to DB-IP.com on web pages using these results. Data may be combined with [ip2region](https://github.com/lionsoul2014/ip2region) and optional QQWry, and labels may be localized."
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "lookupRoot",
+        "summary": "Resolve the caller address",
+        "parameters": [{"$ref": "#/components/parameters/lang"}, {"$ref": "#/components/parameters/provider"}, {"$ref": "#/components/parameters/details"}, {"$ref": "#/components/parameters/accept"}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/LookupResult"},
+          "400": {"$ref": "#/components/responses/Invalid"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Limited"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/ip": {
+      "get": {
+        "operationId": "lookupCaller",
+        "summary": "Resolve the caller address",
+        "parameters": [{"$ref": "#/components/parameters/lang"}, {"$ref": "#/components/parameters/provider"}, {"$ref": "#/components/parameters/details"}, {"$ref": "#/components/parameters/accept"}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/LookupResult"},
+          "400": {"$ref": "#/components/responses/Invalid"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Limited"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/ip/{ip}": {
+      "get": {
+        "operationId": "lookupAddress",
+        "summary": "Resolve an explicit IP address",
+        "parameters": [{"name": "ip", "in": "path", "required": true, "description": "Bare IPv4 or IPv6 literal. Mapped IPv6 becomes IPv4.", "schema": {"type": "string"}, "example": "8.8.8.8"}, {"$ref": "#/components/parameters/lang"}, {"$ref": "#/components/parameters/provider"}, {"$ref": "#/components/parameters/details"}, {"$ref": "#/components/parameters/accept"}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/LookupResult"},
+          "400": {"$ref": "#/components/responses/Invalid"},
+          "422": {"$ref": "#/components/responses/Unsupported"},
+          "429": {"$ref": "#/components/responses/Limited"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/ip/plain": {
+      "get": {
+        "operationId": "plainIp",
+        "summary": "Return the normalized caller address without a database lookup",
+        "responses": {
+          "200": {"description": "Caller IP", "content": {"text/plain": {"schema": {"type": "string"}}}},
+          "400": {"$ref": "#/components/responses/Invalid"},
+          "429": {"$ref": "#/components/responses/Limited"}
+        }
+      }
+    },
+    "/db-info": {
+      "get": {
+        "operationId": "databaseInfo",
+        "summary": "Inspect enabled database files",
+        "responses": {
+          "200": {
+            "description": "File metadata",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseInfo"}}}
+          },
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "liveness",
+        "summary": "Check process liveness",
+        "responses": {"200": {"description": "Live", "content": {"text/plain": {"schema": {"type": "string"}}}}}
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "readiness",
+        "summary": "Check database readiness",
+        "responses": {
+          "200": {"description": "Ready", "content": {"text/plain": {"schema": {"type": "string"}}}},
+          "503": {"description": "Not ready", "content": {"text/plain": {"schema": {"type": "string"}}}}
+        }
+      }
+    },
+    "/openapi/v3.json": {
+      "get": {
+        "operationId": "openApi",
+        "summary": "Read the API description",
+        "responses": {"200": {"description": "OpenAPI document", "content": {"application/json": {"schema": {"type": "object"}}}}}
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "lang": {
+        "name": "lang",
+        "in": "query",
+        "required": false,
+        "description": "Overrides Accept-Language. Also accepts en-US and zh-Hans. original preserves source spelling.",
+        "schema": {"type": "string"},
+        "example": "zh-CN"
+      },
+      "provider": {
+        "name": "provider",
+        "in": "query",
+        "required": false,
+        "description": "Query only this enabled provider. An ASN-only lookup has found=false.",
+        "schema": {"type": "string", "enum": ["dbip-city-lite", "dbip-asn-lite", "ip2region", "qqwry"]}
+      },
+      "details": {
+        "name": "details",
+        "in": "query",
+        "required": false,
+        "description": "Include original source records, field provenance and actual display languages.",
+        "schema": {"type": "boolean", "default": false}
+      },
+      "accept": {
+        "name": "Accept-Language",
+        "in": "header",
+        "required": false,
+        "description": "Weighted language ranges when enabled and lang is absent.",
+        "schema": {"type": "string"},
+        "example": "zh-CN, en;q=0.8"
+      }
+    },
+    "responses": {
+      "Invalid": {
+        "description": "Invalid address or option, disabled provider or missing caller.",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+      },
+      "Unsupported": {
+        "description": "Selected providers do not support the target IP version.",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+      },
+      "Limited": {
+        "description": "Request limit reached.",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+        "headers": {"Retry-After": {"description": "Seconds until retry.", "schema": {"type": "integer", "minimum": 1}}}
+      },
+      "Unavailable": {
+        "description": "No suitable database completed the lookup.",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+      },
+      "LookupResult": {
+        "description": "Use details=true for DetailedLookup. Coordinates are approximate and appear together.",
+        "content": {
+          "application/json": {
+            "schema": {"oneOf": [{"$ref": "#/components/schemas/Lookup"}, {"$ref": "#/components/schemas/DetailedLookup"}]},
+            "examples": {
+              "standard": {
+                "value": {
+                  "ip": "8.8.8.8",
+                  "ipVersion": 4,
+                  "ipType": "public",
+                  "found": true,
+                  "continentCode": null,
+                  "continent": null,
+                  "countryCode": "US",
+                  "country": "United States",
+                  "regionCode": null,
+                  "region": "California",
+                  "city": "Mountain View",
+                  "latitude": null,
+                  "longitude": null,
+                  "isp": null,
+                  "asn": 15169,
+                  "organization": "Google LLC"
+                }
+              },
+              "singleProvider": {
+                "value": {
+                  "ip": "223.5.5.5",
+                  "ipVersion": 4,
+                  "ipType": "public",
+                  "found": true,
+                  "continentCode": null,
+                  "continent": null,
+                  "countryCode": "CN",
+                  "country": "China",
+                  "regionCode": "CN-ZJ",
+                  "region": "Zhejiang",
+                  "city": "Hangzhou",
+                  "latitude": null,
+                  "longitude": null,
+                  "isp": "阿里",
+                  "asn": null,
+                  "organization": null,
+                  "language": "en",
+                  "fieldLanguages": {"country": "en", "region": "en", "city": "en"},
+                  "fieldSources": {
+                    "countryCode": "ip2region",
+                    "country": "ip2region",
+                    "regionCode": "ip2region",
+                    "region": "ip2region",
+                    "city": "ip2region",
+                    "isp": "ip2region"
+                  },
+                  "sources": [{"provider": "ip2region", "status": "found", "continentCode": null, "continent": null, "countryCode": "CN", "country": "中国", "regionCode": null, "region": "浙江省", "city": "杭州市", "latitude": null, "longitude": null, "isp": "阿里", "asn": null, "organization": null}]
+                }
+              }
+            }
+          }
+        },
+        "headers": {
+          "Content-Language": {
+            "description": "Negotiated display language. Omitted in original mode.",
+            "schema": {"type": "string", "enum": ["en", "zh-CN"]}
+          },
+          "Vary": {
+            "description": "Accept-Language when header negotiation can affect the response.",
+            "schema": {"type": "string"}
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Lookup": {
+        "type": "object",
+        "properties": {
+          "ip": {"type": "string"},
+          "ipVersion": {"type": "integer", "enum": [4, 6]},
+          "ipType": {
+            "type": "string",
+            "enum": ["public", "private", "loopback", "linkLocal", "shared", "multicast", "broadcast", "documentation", "unspecified", "reserved"]
+          },
+          "found": {"type": "boolean", "description": "At least one usable country, region or city identity."},
+          "continentCode": {"type": ["string", "null"]},
+          "continent": {"type": ["string", "null"]},
+          "countryCode": {"type": ["string", "null"]},
+          "country": {"type": ["string", "null"]},
+          "regionCode": {"type": ["string", "null"]},
+          "region": {"type": ["string", "null"]},
+          "city": {"type": ["string", "null"]},
+          "latitude": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+          "longitude": {"type": ["number", "null"], "minimum": -180, "maximum": 180},
+          "isp": {"type": ["string", "null"]},
+          "asn": {"type": ["integer", "null"], "minimum": 0, "maximum": 4294967295},
+          "organization": {"type": ["string", "null"]}
+        },
+        "required": ["ip", "ipVersion", "ipType", "found", "continentCode", "continent", "countryCode", "country", "regionCode", "region", "city", "latitude", "longitude", "isp", "asn", "organization"],
+        "additionalProperties": false
+      },
+      "DetailedLookup": {
+        "type": "object",
+        "properties": {
+          "ip": {"type": "string"},
+          "ipVersion": {"type": "integer", "enum": [4, 6]},
+          "ipType": {
+            "type": "string",
+            "enum": ["public", "private", "loopback", "linkLocal", "shared", "multicast", "broadcast", "documentation", "unspecified", "reserved"]
+          },
+          "found": {"type": "boolean", "description": "At least one usable country, region or city identity."},
+          "continentCode": {"type": ["string", "null"]},
+          "continent": {"type": ["string", "null"]},
+          "countryCode": {"type": ["string", "null"]},
+          "country": {"type": ["string", "null"]},
+          "regionCode": {"type": ["string", "null"]},
+          "region": {"type": ["string", "null"]},
+          "city": {"type": ["string", "null"]},
+          "latitude": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+          "longitude": {"type": ["number", "null"], "minimum": -180, "maximum": 180},
+          "isp": {"type": ["string", "null"]},
+          "asn": {"type": ["integer", "null"], "minimum": 0, "maximum": 4294967295},
+          "organization": {"type": ["string", "null"]},
+          "language": {"type": "string", "enum": ["en", "zh-CN", "original"]},
+          "fieldLanguages": {"type": "object", "additionalProperties": {"type": "string"}},
+          "fieldSources": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "enum": ["dbip-city-lite", "dbip-asn-lite", "ip2region", "qqwry"]}
+          },
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/Source"}}
+        },
+        "required": ["ip", "ipVersion", "ipType", "found", "continentCode", "continent", "countryCode", "country", "regionCode", "region", "city", "latitude", "longitude", "isp", "asn", "organization", "language", "fieldLanguages", "fieldSources", "sources"],
+        "additionalProperties": false
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "provider": {"type": "string", "enum": ["dbip-city-lite", "dbip-asn-lite", "ip2region", "qqwry"]},
+          "status": {"type": "string", "enum": ["found", "notFound", "unavailable", "unsupported", "error"]},
+          "continentCode": {"type": ["string", "null"]},
+          "continent": {"type": ["string", "null"]},
+          "countryCode": {"type": ["string", "null"]},
+          "country": {"type": ["string", "null"]},
+          "regionCode": {"type": ["string", "null"]},
+          "region": {"type": ["string", "null"]},
+          "city": {"type": ["string", "null"]},
+          "latitude": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+          "longitude": {"type": ["number", "null"], "minimum": -180, "maximum": 180},
+          "isp": {"type": ["string", "null"]},
+          "asn": {"type": ["integer", "null"], "minimum": 0, "maximum": 4294967295},
+          "organization": {"type": ["string", "null"]},
+          "unstructuredLocation": {"type": "string"}
+        },
+        "required": ["provider", "status", "continentCode", "continent", "countryCode", "country", "regionCode", "region", "city", "latitude", "longitude", "isp", "asn", "organization"],
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string"},
+          "title": {"type": "string"},
+          "status": {"type": "integer"},
+          "detail": {"type": "string"},
+          "traceId": {"type": "string"}
+        },
+        "required": ["status", "title"]
+      },
+      "DatabaseInfo": {
+        "type": "object",
+        "properties": {
+          "databases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileName": {"type": "string"},
+                "sizeMb": {"type": "number"},
+                "lastUpdatedUtc": {"type": "string", "format": "date-time"},
+                "available": {"type": "boolean"}
+              },
+              "required": ["fileName", "sizeMb", "lastUpdatedUtc", "available"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["databases"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

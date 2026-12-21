@@ -9,6 +9,8 @@
 	<ItemGroup>
 		<InternalsVisibleTo Include="IPInfo.Tests" />
 		<EmbeddedResource Include="Localization/Data/places.tsv" />
+		<Content Remove="Endpoints/openapi.json" />
+		<EmbeddedResource Include="Endpoints/openapi.json" />
 		<None Update="Localization/Data/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 		<Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
 	</ItemGroup>

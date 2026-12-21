@@ -3,15 +3,15 @@
 IPInfo is an ASP.NET Core Minimal API for offline IP geolocation.
 
 The 3.0 development branch reads local DB-IP City Lite, DB-IP ASN Lite and
-ip2region files for IPv4 and IPv6. Optional QQWry supports IPv4. HTTP location
-queries support both families with the array response shown below. ASN is available only
-to internal consumers. See the [implementation plan](PLAN.md) for the target API.
+ip2region files for IPv4 and IPv6. Optional QQWry supports IPv4. Standard lookups return one
+merged location with independent ISP, ASN and organization fields. See the
+[implementation plan](PLAN.md) for batch status.
 Forwarded addresses are ignored until trusted proxies are configured.
 
 ## Features
 
 - Detect the caller's IPv4 or IPv6 address
-- Look up geolocation (country, area, ISP) for the caller or a specified IPv4 or IPv6 address
+- Look up geolocation (country, region, city, ISP) for the caller or a specified IPv4 or IPv6 address
 - Supports reverse proxy environments via `X-Forwarded-For` header
 - Built-in rate limiting (per-IP and global)
 - Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
@@ -26,41 +26,68 @@ Forwarded addresses are ignored until trusted proxies are configured.
 | GET    | `/`             | Detect the caller's IP and look up geolocation |
 | GET    | `/ip`           | Detect the caller's IP and look up geolocation |
 | GET    | `/ip/{ip}`      | Look up an IPv4 or IPv6 address      |
+| GET    | `/ip/plain`     | Return the normalized caller IP as plain text |
+| GET    | `/openapi/v3.json` | Download the OpenAPI 3.1 document |
 | GET    | `/db-info`      | Return public database file metadata |
 | GET    | `/health/live`  | Process liveness check               |
 | GET    | `/health/ready` | Database readiness check             |
 
-### Example Response with QQWry only
+### Lookup options
+
+Use the same options on `/`, `/ip` and `/ip/{ip}`. Specify each option once.
+
+| Parameter | Behavior |
+|---|---|
+| `lang` | `en`, `zh-CN` or `original`. An explicit option overrides Accept-Language and the configured default. |
+| `provider` | Restrict the entire lookup to one enabled ID, `dbip-city-lite`, `dbip-asn-lite`, `ip2region` or `qqwry`. |
+| `details` | `true` adds `language`, `fieldLanguages`, `fieldSources` and `sources`. Defaults to `false`. |
+
+```bash
+curl http://localhost:5163/ip/plain
+curl 'http://localhost:5163/ip/223.5.5.5?lang=en&provider=ip2region&details=true'
+curl -H 'Accept-Language: zh-CN, en;q=0.8' http://localhost:5163/ip/2606:4700:4700::1111
+```
+
+The standard response always contains 16 fields. This illustrative response
+uses `GET /ip/223.5.5.5?lang=en&provider=ip2region`.
 
 ```json
 {
-  "queryIp": "8.8.8.8",
-  "clientIpV4": "8.8.8.8",
-  "clientIpV6": null,
-  "country": ["美国"],
-  "area": [""],
-  "isp": ["Google LLC"]
+  "ip": "223.5.5.5",
+  "ipVersion": 4,
+  "ipType": "public",
+  "found": true,
+  "continentCode": null,
+  "continent": null,
+  "countryCode": "CN",
+  "country": "China",
+  "regionCode": "CN-ZJ",
+  "region": "Zhejiang",
+  "city": "Hangzhou",
+  "latitude": null,
+  "longitude": null,
+  "isp": "阿里",
+  "asn": null,
+  "organization": null
 }
 ```
 
-The `country`, `area`, and `isp` arrays contain one value per configured
-location provider in catalog order. ASN has no array entry. The response intentionally does not
-include provider names or data-source labels.
+`found` reflects geographic identity. An ASN-only result can contain a numeric
+ASN and organization with `found=false`. Special addresses such as `::1` return
+200 with null data fields, even without usable files. Coordinates are approximate.
 
-Special addresses bypass database lookup. This includes the documentation
-address in the example below. Public IPv6 addresses use DB-IP City Lite or
-the IPv6 ip2region file. Try `GET /ip/2606:4700:4700::1111`.
+The negotiated language appears in `Content-Language`. When the request header
+can affect the response, the server sends `Vary: Accept-Language`. The explicit
+`original` mode preserves each source spelling and omits Content-Language.
+Detailed source records retain original names regardless of language. Status
+values are `found`, `notFound`, `unsupported`, `unavailable` and `error`.
+QQWry free-form location text appears as `unstructuredLocation` in its source.
 
-```json
-{
-  "queryIp": "2001:db8::8",
-  "clientIpV4": null,
-  "clientIpV6": "2001:db8::8",
-  "country": [""],
-  "area": [""],
-  "isp": [""]
-}
-```
+[City Lite](https://db-ip.com/db/download/ip-to-city-lite) and
+[ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite) data by
+[DB-IP](https://db-ip.com/) are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Credit DB-IP and link to DB-IP.com on web pages displaying or using their results.
+IPInfo can combine and localize data. See the [offline name index notices](src/Localization/Data/NOTICE.txt).
 
 ### `/db-info` Response
 
@@ -84,7 +111,7 @@ all configured databases are unavailable, it returns `HTTP 503`.
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc7807",
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "Bad Request",
   "status": 400,
   "detail": "Expected an IPv4 or IPv6 address."
@@ -98,9 +125,9 @@ all configured databases are unavailable, it returns `HTTP 503`.
 | Per-IP/second | 10      |
 | Global/second | 100     |
 
-When exceeded, the API returns `HTTP 429 Too Many Requests`.
+When exceeded, the API returns `HTTP 429 Too Many Requests` with `Retry-After` in seconds.
 
-Per-IP limiting, logging and self lookup share one normalized address.
+Per-IP limiting and self lookup share one normalized address.
 IPv4-mapped IPv6 addresses are normalized to IPv4.
 
 ## Reverse proxies
@@ -268,7 +295,7 @@ Tests use generated MMDB, XDB and QQWry fixtures and do not require a real datab
 - In Docker Compose deployments, the API user owns the writable data directory.
 - `/health/live` stays available when the database is missing.
 - `/health/ready` returns unhealthy when any configured database is missing.
-- Lookup logs include client IP, query IP, location fields, and user agent.
+- Request paths can contain IP addresses. Review framework and proxy logs before deployment.
 - Do not commit real database files, deployment data, or registry credentials.
 
 ## License

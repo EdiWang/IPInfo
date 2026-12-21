@@ -7,12 +7,14 @@ subdirectory.
 ## Project Overview
 
 IPInfo is a lightweight ASP.NET Core Minimal API that resolves IPv4 and IPv6 location
-data from DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies network data internally. See PLAN.md for the 3.0 target and batch status.
+data from DB-IP City Lite, ip2region and optional QQWry. DB-IP ASN Lite supplies ASN and organization data. See PLAN.md for the 3.0 target and batch status.
 
 Core behaviors:
 
 - `GET /` and `GET /ip` resolve the caller's IP address.
 - `GET /ip/{ip}` resolves a specific IPv4 or IPv6 address.
+- `GET /ip/plain` returns the normalized caller address without a lookup.
+- `GET /openapi/v3.json` serves the embedded API document.
 - `GET /db-info` returns metadata for the configured database file.
 - `GET /health/live` reports process liveness.
 - `GET /health/ready` reports readiness and requires all enabled files to be
@@ -51,7 +53,8 @@ Core behaviors:
   check for enabled databases.
 - `src/Services/ProblemDetailsResponse.cs` writes consistent
   `application/problem+json` responses for middleware-level failures.
-- `src/Models/IpLocationResult.cs` is the public response DTO.
+- `src/Models/IpLookupResponse.cs` defines standard and detailed JSON.
+- Keep `src/Endpoints/openapi.json` and endpoint tests aligned with the routes.
 - `src/update.sh` downloads and atomically replaces configured database files.
 - `src/Services/IpDatabaseUpdater.cs` runs the updater in the API container.
 - `compose.yaml` runs a single API container with automatic database updates.
@@ -112,9 +115,8 @@ Database reload polling can be configured with:
   separate boundary.
 - Preserve the current public endpoint paths and JSON contract unless the user
   asks for a breaking change.
-- `IpLocationResult.Area` is currently returned as an empty string, while the
-  QQWry second location string is exposed as `Isp`. Do not "clean this up"
-  casually; it is part of the current response shape shown in `README.md`.
+- Preserve 16 standard fields, including nulls. Detailed responses add four
+  fields. Source records retain their original names.
 - Keep IPv4 and IPv6 validation, mapped address handling and tests consistent.
 - Keep `Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` because
   QQWry strings require CP936/GBK decoding.
@@ -140,8 +142,7 @@ Database reload polling can be configured with:
   written databases. Keep this protection when changing reload behavior.
 - The bundled updater writes to a temp file and uses `mv` for atomic
   replacement. Keep that pattern; it works with the app-side reload guard.
-- Avoid logging secrets or full request payloads. Existing lookup logs include
-  client IP, query IP, location fields, and user agent.
+- Avoid logging secrets or full request payloads. Consider IP addresses in request paths.
 
 ## Docker And Deployment Notes
 

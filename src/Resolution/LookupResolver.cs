@@ -25,9 +25,6 @@ internal sealed class LookupResolver(
         return ResolvePublic(address, selected, provider);
     }
 
-    // The existing HTTP handlers already validate and classify their targets.
-    public LookupResolution ResolvePublic(IPAddress address) => ResolvePublic(address, providers, null);
-
     private LookupResolution ResolvePublic(IPAddress address, IReadOnlyList<IDatabaseProvider> selected, string? provider)
     {
         var reads = new List<SourceRead>(selected.Count);
