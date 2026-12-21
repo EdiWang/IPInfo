@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B8 accepted. B9 CLI and local IPC implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
+**Current work** — B0 through B9 accepted. B10 operational pipeline authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B9 complete. Wait for owner acceptance and authorization before B10.
+**Authorized scope** — B10 only. Wait for owner acceptance before B11.
 
 ### B0 evidence checklist
 
@@ -499,8 +499,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Accepted |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
-| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Awaiting acceptance |
-| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
+| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
+| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | In progress |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
@@ -516,7 +516,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Behavior** — Status reports each enabled file, including fixed paths, without exposing paths or URLs. Updates select all managed files or one enabled provider. ip2region includes both families. The running API owns download permission, concurrency, integrity checks and activation. A busy or failed file produces a nonzero result, including partial failures. Disconnect and shutdown cancel pending work. A cancellation check after acquiring an update slot prevents queued requests starting during shutdown. Completed publications remain active. Four pipe connections can be served concurrently. A saturated or inaccessible pipe can time out. The CLI never falls back to writing files.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 361/361 in Debug and Release. Linux AMD64 ran 88/88 Release tests in CommandTests, IpDatabaseUpdaterTests, ReaderTests and QqwryDbProviderTests. Coverage includes independent CLI processes on both systems, malformed requests, disconnection, server shutdown, scheduling conflicts, fixed paths, force, disabled downloads, partial failure and unavailable IPC. Docker build from src and `docker compose config -q` passed.
 - **Manual verification** — Used `docker exec` with a non-root API and loopback fixtures in an isolated container. Targeted, forced and all-provider checks activated files immediately. Readiness and lookup returned 200. A competing QQWry update returned Busy and exit 1. Invalid arguments returned 2. UID 65534 lacked socket write access and received exit 3. UID 1654 retained status access. In a separate read-only container with writable /tmp and downloads disabled, status returned 0 and force returned 1 even with an enabling environment override on the client. No live publisher or production service was used.
-- **Rollback** — Stop the service and rebuild accepted B8 commit `f3c87bb`. Managed file formats are unchanged. Record the B9 implementation commit on acceptance. B10 operational changes remain pending.
+- **Rollback** — Stop the service and rebuild accepted B8 commit `f3c87bb`. Managed file formats are unchanged. Accepted implementation `95be101`.
 
 ### B8 implementation and verification
 
