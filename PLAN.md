@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B7 accepted. B8 implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
+**Current work** — B0 through B8 accepted. B9 CLI and local IPC authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B8 complete. Wait for owner acceptance and authorization before B9.
+**Authorized scope** — B9 only. Wait for owner acceptance before B10.
 
 ### B0 evidence checklist
 
@@ -498,8 +498,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Accepted |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Accepted |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
-| B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Awaiting acceptance |
-| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Pending |
+| B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
+| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | In progress |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
@@ -517,7 +517,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Age policy** — Default warning after 90 days, no hard expiry unless MaxAgeDays is set. Use embedded build dates or dated QQWry releases. Unknown dates remain usable. Track installation, check and update times separately. Public metadata and readiness redesign remain in B10. CLI work remains in B9.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 347/347 in both Debug and Release. Linux AMD64 ran the Release assembly under the non-root .NET 10 runtime with external networking disabled. All 74 tests in IpDatabaseUpdaterTests, ReaderTests and QqwryDbProviderTests passed. Tests include different MMDB revisions, overlapping XDB lookups, failed pointer replacement, simulated disk states before and after commit, damaged content, missing and malformed metadata, conditional checks, hard expiry and restart-only fixed files.
 - **Manual verification** — Docker build from src and `docker compose config -q` passed. A loopback fixture server inside an isolated Linux container supplied all five files to UID 1654. Verified five metadata files, successful readiness, public and QQWry-specific queries and sanitized logs. Killed the container after publication and reused the volume with downloads disabled. Readiness, / and /ip/8.8.8.8 returned 200. No external publisher or production deployment was involved. This checks process restart, not filesystem durability under power loss.
-- **Rollback** — Stop the application and preserve the data directory. Rebuild accepted B7 commit `2c57a72` with downloads disabled and point fixed paths at retained data files. Avoid running two writers. Record the B8 implementation commit on acceptance.
+- **Rollback** — Stop the application and preserve the data directory. Rebuild accepted B7 commit `2c57a72` with downloads disabled and point fixed paths at retained data files. Avoid running two writers. Accepted implementation `f3c87bb`.
 
 ### B7 implementation and verification
 
