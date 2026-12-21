@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B12 accepted. B13 verified and awaiting owner acceptance on `codex/ipinfo-3.0`.
+**Current work** — B0 through B13 accepted. B14 release candidate review is in progress on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B12 accepted. B13 complete and awaiting owner acceptance. B14 requires separate authorization.
+**Authorized scope** — B13 accepted. B14 authorized for final verification and release candidate review. Publication requires separate authorization.
 
 ### B0 evidence checklist
 
@@ -503,7 +503,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Accepted |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Accepted |
-| B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Awaiting acceptance |
+| B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Accepted |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
 
 ### Record for every batch
@@ -533,7 +533,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
   release conditions and the new data license reference. No image was
   published and no deployment was changed. Revert the B13 implementation
   commit to restore the prior version and workflow. Record its reference upon
-  acceptance. B14 remains unauthorized.
+  acceptance. B14 authorized.
 
 ### B12 implementation and verification
 
