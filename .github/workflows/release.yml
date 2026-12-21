@@ -1,0 +1,47 @@
+name: Publish official image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    if: github.ref == 'refs/heads/master'
+    needs: verify
+    environment: registry-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Read release version
+        id: version
+        run: |
+          version=$(dotnet msbuild src/IPInfo.csproj -getProperty:Version)
+          if [[ ! "$version" =~ ^3\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable 3.x.y version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Log in to ACR
+        env:
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: echo "$ACR_PASSWORD" | docker login ediwang.azurecr.io -u ediwang --password-stdin
+      - name: Build and publish version and major tags
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          image=ediwang.azurecr.io/ipinfo
+          docker build --platform linux/amd64 -f src/Dockerfile -t "$image:$VERSION" -t "$image:3" src
+          docker push "$image:$VERSION"
+          docker push "$image:3"

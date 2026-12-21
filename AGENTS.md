@@ -22,7 +22,8 @@ Core behaviors:
 - The API supports reverse proxy scenarios with `X-Forwarded-For`.
 - The API has both global and per-client-IP fixed-window rate limits.
 - All readers load local files. Managed files activate immediately. Fixed paths require restart.
-- In Compose, the API runs the bundled database updater on startup and daily.
+- The API checks managed databases at startup and periodically when updates
+  are enabled.
 - Errors should be returned as RFC 7807-style Problem Details where practical.
 
 ## Repository Layout
@@ -59,8 +60,10 @@ Core behaviors:
 - `compose.yaml` runs a single API container with automatic database updates.
 - `compose.example.yaml` is a standalone full configuration. `.env.example`
   lists the optional substitutions supported by the minimal stack.
-- `.github/workflows/` builds and pushes the API Docker image to Azure
-  Container Registry on pushes to `master`.
+- `.github/workflows/ci.yml` builds and tests without publishing.
+  `release.yml` publishes version and major tags only on an authorized
+  manual run from `master`. See RELEASE_NOTES.md before changing `latest`.
+- `DATA-LICENSES.md` documents separate database terms and attribution.
 
 ## Build And Run
 
@@ -79,7 +82,9 @@ dotnet run
 The app targets `net10.0`. Do not downgrade the target framework or Docker base
 images unless the user explicitly asks for that migration.
 
-See README.md for the default MMDB and XDB paths. For QQWry-only runs, disable the three default providers and enable QQWry. Managed QQWry versions live under `/data/qqwry/`.
+See README.md for managed storage and fixed paths. For QQWry-only runs,
+disable the three default providers and enable QQWry. Managed QQWry versions
+live under `/data/qqwry/`.
 
 To read a fixed file, use the following configuration.
 

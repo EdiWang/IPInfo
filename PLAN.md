@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B12 accepted. B13 documentation and release preparation in progress on `codex/ipinfo-3.0`.
+**Current work** — B0 through B12 accepted. B13 verified and awaiting owner acceptance on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B12 accepted. B13 authorized. B14 requires owner acceptance and separate authorization.
+**Authorized scope** — B12 accepted. B13 complete and awaiting owner acceptance. B14 requires separate authorization.
 
 ### B0 evidence checklist
 
@@ -502,13 +502,38 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Accepted |
-| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Awaiting acceptance |
-| B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | In progress |
+| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Accepted |
+| B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Awaiting acceptance |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
 
 ### Record for every batch
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+
+### B13 implementation and verification
+
+- **Scope** — B12 accepted in `baa328f`. Set the project version to 3.0.0.
+  Updated README and repository guidance, added database terms and release
+  notes, and retained the minimal and full Compose examples with the `:3` pin.
+  The README records the Windows-hosted bind mount startup caveat from B12.
+- **Channels** — Push and pull request CI builds and tests, validates both
+  Compose files and builds a local SHA-tagged development image. It has no
+  registry login or push. The manual release workflow accepts only `master`,
+  reruns verification and uses the `registry-release` environment before
+  publishing version and major tags to the existing ACR repository. It leaves
+  `latest` unchanged. Configure environment reviewers and credentials before
+  release. A separate authorized cutover must preserve and verify a 2.x
+  rollback tag before changing `latest`.
+- **Verification** — Release build passed with zero warnings or errors.
+  Release tests passed 386/386. Both Compose configurations validated.
+  The Linux AMD64 image built from `src` and the MSBuild version was 3.0.0.
+  Reviewed workflow triggers, conditions and tags locally. GitHub execution,
+  environment protection and registry access were not tested.
+- **Limitations and rollback** — Dataset rights remain subject to the B0
+  release conditions and the new data license reference. No image was
+  published and no deployment was changed. Revert the B13 implementation
+  commit to restore the prior version and workflow. Record its reference upon
+  acceptance. B14 remains unauthorized.
 
 ### B12 implementation and verification
 

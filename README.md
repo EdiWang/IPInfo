@@ -7,6 +7,8 @@ ip2region files for IPv4 and IPv6. Optional QQWry supports IPv4. Standard lookup
 merged location with independent ISP, ASN and organization fields. See the
 [implementation plan](PLAN.md) for batch status.
 Forwarded addresses are ignored until trusted proxies are configured.
+See the [3.0 release notes](RELEASE_NOTES.md) for breaking changes and
+[database licenses](DATA-LICENSES.md) for source terms and attribution.
 
 ## Features
 
@@ -399,6 +401,10 @@ export IPINFO_IMAGE=ipinfo:local
 #### Prepare storage and start the service
 
 The default mount maps `/opt/docker/ip-info/data` on the host to `/data`.
+On Docker Desktop, large read-only files on a Windows host bind mount can
+significantly delay startup. Prefer a Docker volume or Linux-hosted storage
+when startup time matters. The [validation report](tests/Validation/REPORT.md)
+records the measured results and environment.
 Create a dedicated writable directory before starting Compose. The following
 example is for a new directory on Linux with standard Docker UID mapping.
 For an existing directory, check ownership and grant the container user
@@ -472,3 +478,14 @@ It runs separately from the deterministic suite and requires local snapshots.
 ## License
 
 This project is licensed under the terms of the [LICENSE](LICENSE) file.
+See [DATA-LICENSES.md](DATA-LICENSES.md) for separate database terms and
+attribution requirements.
+
+## Build and release
+
+CI builds and tests pushes and pull requests without publishing images.
+The development image is tagged locally with the commit SHA. Official
+publication is a separate manual workflow on `master`. It publishes the
+project version and major tag to ACR after verification and environment
+approval. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for release and rollback
+procedures. The `latest` tag is unchanged by the workflow.
