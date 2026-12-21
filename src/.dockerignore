@@ -1,6 +1,13 @@
 **/.classpath
 **/.dockerignore
 **/.env
+**/.env.*
+**/*.mmdb
+**/*.mmdb.gz
+**/*.xdb
+**/*.dat
+**/metadata.json
+**/*.tmp
 **/appsettings.Development.json
 **/.git
 **/.gitignore

@@ -260,6 +260,18 @@ paket-files/
 __pycache__/
 *.pyc
 
+# Local deployment settings and databases
+.env
+.env.*
+!.env.example
+/data/
+/compose.local.yaml
+*.mmdb
+*.mmdb.gz
+*.xdb
+qqwry.dat
+ipinfo-*.dat
+
 # Dev Config
 appsettings.Development.json
 

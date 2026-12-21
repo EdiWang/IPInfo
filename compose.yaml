@@ -2,31 +2,21 @@ name: ip-info
 
 services:
   ipinfo:
-    image: ediwang.azurecr.io/ipinfo:latest
+    image: ${IPINFO_IMAGE:-ediwang.azurecr.io/ipinfo:3}
+    platform: linux/amd64
     container_name: ipinfo
     restart: unless-stopped
     mem_limit: 1g
     memswap_limit: 1g
     ports:
-      - "8000:8080"
-    environment:
-      ASPNETCORE_URLS: http://+:8080
-      IpDatabases__Providers__DbIpCityLite__Enabled: "false"
-      IpDatabases__Providers__DbIpAsnLite__Enabled: "false"
-      IpDatabases__Providers__Ip2Region__Enabled: "false"
-      IpDatabases__Providers__Qqwry__Enabled: "true"
-      IpDatabases__Providers__Qqwry__AutoUpdate: "true"
-      IpDatabases__Providers__Qqwry__DownloadUrl:
-      DatabaseUpdate__Enabled: ${DatabaseUpdate__Enabled:-true}
-      DatabaseUpdate__Automatic: ${DatabaseUpdate__Automatic:-true}
-      DatabaseUpdate__DefaultIntervalHours: ${DatabaseUpdate__DefaultIntervalHours:-24}
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5m
+      - "${IPINFO_PORT:-8000}:8080"
     volumes:
       - type: bind
         source: ${IPINFO_DATA_DIR:-/opt/docker/ip-info/data}
         target: /data
+        bind:
+          create_host_path: false
+    environment:
+      DatabaseUpdate__Enabled: "${DatabaseUpdate__Enabled:-true}"
+      DatabaseUpdate__Automatic: "${DatabaseUpdate__Automatic:-true}"
+      DatabaseUpdate__DefaultIntervalHours: "${DatabaseUpdate__DefaultIntervalHours:-24}"

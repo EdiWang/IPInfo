@@ -1,0 +1,89 @@
+# Standalone example. Use docker compose -f compose.example.yaml up -d.
+# The image probes /health/ready on port 8080. Keep this internal port unchanged.
+name: ip-info
+
+services:
+  ipinfo:
+    image: ${IPINFO_IMAGE:-ediwang.azurecr.io/ipinfo:3}
+    platform: linux/amd64
+    container_name: ipinfo
+    restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 1g
+    ports:
+      - "${IPINFO_PORT:-8000}:8080"
+    volumes:
+      - type: bind
+        source: ${IPINFO_DATA_DIR:-/opt/docker/ip-info/data}
+        target: /data
+        bind:
+          create_host_path: false
+      # Optional read-only input directory. Set the matching fixed paths below.
+      # - type: bind
+      #   source: /opt/docker/ip-info/inputs
+      #   target: /inputs
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
+    environment:
+      IpDatabases__DataDirectory: /data
+      IpDatabases__Providers__DbIpCityLite__Enabled: "true"
+      IpDatabases__Providers__DbIpCityLite__AutoUpdate: "true"
+      # IpDatabases__Providers__DbIpCityLite__Path: /inputs/city.mmdb
+      # IpDatabases__Providers__DbIpCityLite__DownloadUrl: "https://example.org/city-{yyyy-MM}.mmdb.gz"
+      IpDatabases__Providers__DbIpAsnLite__Enabled: "true"
+      IpDatabases__Providers__DbIpAsnLite__AutoUpdate: "true"
+      # IpDatabases__Providers__DbIpAsnLite__Path: /inputs/asn.mmdb
+      # IpDatabases__Providers__DbIpAsnLite__DownloadUrl: "https://example.org/asn-{yyyy-MM}.mmdb.gz"
+      IpDatabases__Providers__Ip2Region__Enabled: "true"
+      IpDatabases__Providers__Ip2Region__AutoUpdate: "true"
+      # IpDatabases__Providers__Ip2Region__IPv4Path: /inputs/4.xdb
+      # IpDatabases__Providers__Ip2Region__IPv6Path: /inputs/6.xdb
+      # IpDatabases__Providers__Ip2Region__IPv4DownloadUrl: "https://example.org/4.xdb"
+      # IpDatabases__Providers__Ip2Region__IPv6DownloadUrl: "https://example.org/6.xdb"
+      IpDatabases__Providers__Qqwry__Enabled: "false"
+      IpDatabases__Providers__Qqwry__AutoUpdate: "false"
+      # IpDatabases__Providers__Qqwry__Path: /inputs/qqwry.dat
+      # IpDatabases__Providers__Qqwry__DownloadUrl: "https://example.org/qqwry.dat"
+
+      DatabaseUpdate__Enabled: "${DatabaseUpdate__Enabled:-true}"
+      DatabaseUpdate__Automatic: "${DatabaseUpdate__Automatic:-true}"
+      DatabaseUpdate__DefaultIntervalHours: "${DatabaseUpdate__DefaultIntervalHours:-24}"
+      DatabaseUpdate__MaxConcurrentUpdates: "2"
+      DatabaseUpdate__StaleWarningDays: "90"
+      # DatabaseUpdate__MaxAgeDays: "180"
+      # HTTPS_PROXY: "http://proxy.example.org:3128"
+      # NO_PROXY: "localhost,127.0.0.1"
+
+      Resolution__Mode: Merge
+      Resolution__DefaultPriority__0: dbip-city-lite
+      Resolution__DefaultPriority__1: ip2region
+      Resolution__DefaultPriority__2: qqwry
+      Resolution__CountryCodePriority__0: dbip-city-lite
+      Resolution__CountryCodePriority__1: ip2region
+      Resolution__CountryCodePriority__2: qqwry
+      Resolution__CountryOverrides__CN__0: ip2region
+      Resolution__CountryOverrides__CN__1: dbip-city-lite
+      Resolution__CountryOverrides__CN__2: qqwry
+      Resolution__IspPriority__0: ip2region
+      Resolution__IspPriority__1: qqwry
+      Localization__DefaultLanguage: en
+      Localization__UseAcceptLanguageHeader: "true"
+
+      # HealthChecks__RequiredProviders__0: dbip-city-lite
+      # HealthChecks__RequiredIpVersions__0: "4"
+      # HealthChecks__RequiredIpVersions__1: "6"
+      ForwardedHeaders__Mode: Trusted
+      ForwardedHeaders__ForwardLimit: "5"
+      # ForwardedHeaders__KnownProxies__0: "192.0.2.10"
+      # ForwardedHeaders__KnownNetworks__0: "2001:db8::/64"
+      RateLimiting__Enabled: "true"
+      RateLimiting__PerIpPerSecond: "10"
+      RateLimiting__GlobalPerSecond: "100"
+      RateLimiting__IPv6PrefixLength: "64"
+      QueryLogging__Enabled: "false"
+      QueryLogging__IncludeClientIp: "false"
+      QueryLogging__IncludeQueryIp: "true"
+      QueryLogging__IncludeLocation: "false"
+      QueryLogging__IncludeUserAgent: "false"
+      # IPINFO_INSTANCE: primary

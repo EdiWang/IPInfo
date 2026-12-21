@@ -5,6 +5,9 @@ using IPInfo.Services;
 using Microsoft.Extensions.Options;
 using System.Reflection;
 
+if (args is ["healthcheck"])
+    return await ReadinessProbe.RunAsync();
+
 if (CommandRequest.IsCommand(args))
     return await CommandClient.RunAsync(args);
 

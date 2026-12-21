@@ -57,8 +57,8 @@ Core behaviors:
   writes databases. Scheduled and manual requests share DatabaseUpdates.
 - `src/Services/IpDatabaseUpdater.cs` runs the updater in the API container.
 - `compose.yaml` runs a single API container with automatic database updates.
-- `deploy-vm.sh` migrates existing database files, prepares writable storage,
-  and starts the single-container stack.
+- `compose.example.yaml` is a standalone full configuration. `.env.example`
+  lists the optional substitutions supported by the minimal stack.
 - `.github/workflows/` builds and pushes the API Docker image to Azure
   Container Registry on pushes to `master`.
 
@@ -141,7 +141,11 @@ Rate limiting defaults live in `src/appsettings.json`:
 - `src/Dockerfile` builds the API image from the `src` context.
 - `compose.yaml` expects `/opt/docker/ip-info/data` on the host and mounts it
   read-write at `/data` for the API container's non-root user.
-- The API container healthcheck calls `http://127.0.0.1:8080/health/ready`.
+- The image runs `dotnet IPInfo.dll healthcheck` against
+  `http://127.0.0.1:8080/health/ready`. Keep this command independent of
+  web host construction, updater startup and public proxy settings.
+- Build Linux AMD64. Run as the base image user (UID 1654). Prepare bind
+  mounts explicitly. Keep the default Compose image on the major 3 tag.
 - Keep a current and previous version in each managed directory. Never poll
   external files or modify an operator-supplied database.
 - Do not commit real database files, generated deployment data, or registry

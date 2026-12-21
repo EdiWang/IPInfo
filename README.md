@@ -187,7 +187,7 @@ apply the framework's automatic forwarding pass.
 | `IpDatabases:Providers:Ip2Region:IPv6Path` | unset | IPv6 XDB v3 |
 | `IpDatabases:Providers:Qqwry:Enabled` | `false` | Enable the QQWry reader |
 | `IpDatabases:Providers:Qqwry:Path` | unset | Operator-managed file, never downloaded over |
-| `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Allow automatic QQWry downloads (enabled by Compose) |
+| `IpDatabases:Providers:Qqwry:AutoUpdate` | `false` | Allow automatic QQWry downloads |
 | `DatabaseUpdate:Enabled` | `true` | Permit database downloads |
 | `DatabaseUpdate:Automatic` | `true` | Permit startup and periodic checks |
 | `DatabaseUpdate:DefaultIntervalHours` | `24` | Hours between successful checks |
@@ -261,9 +261,9 @@ docker exec ipinfo dotnet IPInfo.dll update --provider dbip-city-lite
 docker exec ipinfo dotnet IPInfo.dll update --provider ip2region --force
 ```
 
-The current Compose file enables only `qqwry`. The other provider IDs are
-`dbip-city-lite`, `dbip-asn-lite` and `ip2region`. Enable a provider before
-targeting it. Selecting `ip2region` covers both address families.
+Compose enables three providers by default. Their IDs are
+`dbip-city-lite`, `dbip-asn-lite` and `ip2region`. Enable optional `qqwry` before targeting it.
+Selecting `ip2region` covers both address families.
 
 - `status` reads the running service's state without contacting publishers.
   JSON output includes availability, update activity, version, checksum,
@@ -332,7 +332,7 @@ you configure a collector. There is no public metrics route.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- A writable data root for automatic downloads or local files for offline use. The examples below use four fixed paths. Compose uses QQWry only.
+- A writable data root for automatic downloads or local files for offline use. The examples below use four fixed paths.
 
 ### Run Locally
 
@@ -367,54 +367,83 @@ curl http://localhost:5163/health/live
 curl http://localhost:5163/health/ready
 ```
 
-### Run with Docker
+### Deploy with Docker Compose
 
-```bash
-docker build -t ipinfo:local -f src/Dockerfile src
-docker run -d -p 8080:8080 -e IpDatabases__Providers__DbIpCityLite__Enabled=false -e IpDatabases__Providers__DbIpAsnLite__Enabled=false -e IpDatabases__Providers__Ip2Region__Enabled=false -e IpDatabases__Providers__Qqwry__Enabled=true -e IpDatabases__Providers__Qqwry__Path=/data/qqwry.dat -v /path/to/qqwry.dat:/data/qqwry.dat:ro ipinfo:local
+Use a Linux AMD64 host with Docker Compose and a Docker Engine that supports
+`HEALTHCHECK --start-interval`. Run the commands from the directory containing `compose.yaml`.
+One non-root container runs the API and the native database updater.
+No environment file is required. The defaults publish port 8000 and use
+DB-IP City Lite, DB-IP ASN Lite and both ip2region families. QQWry is off.
+
+#### Choose an image
+
+The default image is `ediwang.azurecr.io/ipinfo:3`. Pulling from Azure
+Container Registry requires access to the repository. The default database
+downloads require no license key. These are separate permissions.
+
+For an account with pull access, once the 3.x release tag is published, run
+
+```sh
+docker login ediwang.azurecr.io
+docker compose pull
 ```
 
-### Run with Docker Compose
+For local testing or before the release tag exists, build from the repository
+root and use the local image in the same terminal.
 
-`compose.yaml` runs one container. The API checks for updates on startup
-and every 24 hours by default. Database files
-are kept in `/opt/docker/ip-info/data` (or `IPINFO_DATA_DIR`) and mounted at
-`/data`. The API container runs as a non-root user, so prepare a writable data
-directory before using Compose directly:
-
-```bash
-sudo install -d -o 1654 -g 1654 /opt/docker/ip-info/data
+```sh
+docker build --platform linux/amd64 -f src/Dockerfile -t ipinfo:local src
+export IPINFO_IMAGE=ipinfo:local
 ```
 
-```bash
-docker compose up -d
+#### Prepare storage and start the service
+
+The default mount maps `/opt/docker/ip-info/data` on the host to `/data`.
+Create a dedicated writable directory before starting Compose. The following
+example is for a new directory on Linux with standard Docker UID mapping.
+For an existing directory, check ownership and grant the container user
+read and write access to managed files and directories. Keep backups and
+avoid sharing one data root between multiple writers.
+
+```sh
+export IPINFO_DATA_DIR=/opt/docker/ip-info/data
+sudo install -d -o 1654 -g 1654 -m 0750 "$IPINFO_DATA_DIR"
+docker compose config -q
+docker compose up -d --wait --wait-timeout 360
 docker compose ps
-curl http://localhost:8000/health/ready
+curl -fsS http://localhost:8000/health/ready
+curl -fsS http://localhost:8000/db-info
+docker compose exec ipinfo dotnet IPInfo.dll status
 ```
 
-`compose.yaml` enables QQWry only. Set
-`IpDatabases__Providers__Qqwry__DownloadUrl` in the Compose environment to
-use your own raw DAT source. Use `DatabaseUpdate__DefaultIntervalHours`
-to adjust the interval.
+The image checks `http://127.0.0.1:8080/health/ready` using
+`dotnet IPInfo.dll healthcheck` every 5 seconds during startup and every
+30 seconds thereafter. Keep the internal HTTP port at 8080. Change
+`IPINFO_PORT` to publish a different host port. A Degraded response passes
+the probe. Check each file with `status` if you need every download to finish.
+If startup times out, inspect `docker compose logs --tail 100 ipinfo` and
+check mount permissions and outbound connectivity. Use `docker compose down`
+to remove the container while keeping the host data directory.
 
-### Deploy to a VM
+#### Customize the deployment or run offline
 
-`deploy-vm.sh` copies `compose.yaml` into the deploy directory, pulls the API
-image, moves existing database files into its dedicated `data` subdirectory,
-sets the directory's ownership for the non-root API user, starts the container,
-and waits for `/health/ready`. The API performs the initial update.
-Use this script when upgrading an installation whose database files are directly
-under `/opt/docker/ip-info`.
-
-```bash
-./deploy-vm.sh
-```
-
-Override the deploy directory when needed:
-
-```bash
-DEPLOY_DIR=/opt/docker/ip-info ./deploy-vm.sh
-```
+- Copy `.env.example` to `.env` for persistent Compose substitutions.
+  The minimal file supports the image, host port, data directory and three
+  update settings shown there. Keep local credentials out of version control.
+- Use `compose.example.yaml` as a standalone alternative for all provider,
+  resolution, language, proxy, logging, health and rate-limit settings.
+  Edit a local copy and use `docker compose -f compose.local.yaml` in place
+  of `docker compose` for all commands. Only settings passed to the service
+  environment affect the application.
+- For a populated data directory, set `DatabaseUpdate__Enabled=false` and
+  recreate the container. Existing versions remain usable. For an air-gapped
+  installation, provide the image and data locally before launching.
+- For operator-supplied files, uncomment the read-only `/inputs` mount and
+  matching fixed paths in the full example. Set the host source directory,
+  enable the corresponding providers and ensure UID 1654 can read each file.
+  Disable unused providers. Fixed paths are never updated. Empty storage with
+  downloads disabled requires at least one valid fixed location file for
+  readiness. Legacy files stay in place until you explicitly configure them.
 
 ## Testing
 

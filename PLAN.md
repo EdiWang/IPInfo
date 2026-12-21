@@ -1,8 +1,8 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B10 accepted. B11 Docker and Compose authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B10 accepted. B11 Docker and Compose implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
 
-**Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
+**Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
 ## Start here
 
@@ -305,7 +305,7 @@ docker exec ipinfo dotnet IPInfo.dll update --force
 
 ## 8. Configuration and deployment
 
-- Use `mcr.microsoft.com/dotnet/sdk:10.0` for builds and `mcr.microsoft.com/dotnet/aspnet:10.0` for the standard non-root runtime. Keep `src` as Docker build context. Use readiness for the container health probe. A .NET health probe command is a candidate to avoid a curl dependency, subject to container testing.
+- Use `mcr.microsoft.com/dotnet/sdk:10.0` for builds and `mcr.microsoft.com/dotnet/aspnet:10.0` for the standard non-root runtime. Keep `src` as Docker build context. Use readiness for the container health probe. Run the built-in `dotnet IPInfo.dll healthcheck` command against the loopback readiness endpoint.
 - Build and publish Linux AMD64 only. No ARM64 or Windows container matrix.
 - Use versioned files by provider with metadata pointing to current and previous versions. Distinguish revisions within one publication period by a stable identifier when necessary.
 - Default container data root is `/data`. Support a configurable root and independent fixed paths for operator-managed files, including read-only mounts. Do not create backups or metadata next to a read-only external file.
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B11 only. Wait for owner acceptance before B12.
+**Authorized scope** — B11 complete. Wait for owner acceptance and authorization before B12.
 
 ### B0 evidence checklist
 
@@ -501,7 +501,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
-| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | In progress |
+| B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Awaiting acceptance |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
@@ -509,6 +509,14 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 ### Record for every batch
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+
+### B11 implementation and verification
+
+- **Scope** — Plan revision `74edb0d`. B10 implementation `8696ed0` accepted. The minimal `compose.yaml` selects Linux AMD64 and defaults to `ediwang.azurecr.io/ipinfo:3`. `compose.example.yaml` is an independent full example. `.env.example` is optional. See README.md for ACR access, local builds, mount permissions, startup and offline operation. The default stack loads City, ASN and both XDB families. QQWry is opt-in. Removed both obsolete shell scripts and their deployment instructions. No legacy file migration runs.
+- **Runtime** — `src/Dockerfile` uses the .NET 10 SDK and ASP.NET runtime with a writable /data directory for UID 1654 and no extra package installation. Prepare the bind mount before Compose startup. The image runs `src/Commands/ReadinessProbe.cs` before CLI or web host construction. It requests /health/ready on loopback port 8080 without proxies or redirects. HTTP 200 passes, including Degraded. Keep the internal port unchanged. Use Docker with HEALTHCHECK start-interval support.
+- **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 386/386 in Debug and Release. The Linux AMD64 non-root runtime passed all 386 Release tests with the test manifest adjusted for Linux. Includes probe success, redirect, failure, timeout and connection tests. Built the image from src and validated both Compose files with and without the example environment file.
+- **Manual verification** — Launched isolated Compose projects with a local image, no external networking and generated data. A loopback mirror populated four managed files and metadata records from an empty mount. Docker can show healthy before all downloads finish. Confirmed all four files with CLI status. A separate legacy root DAT remained unchanged. Recreating the container with downloads disabled preserved all four hashes. Five fixed files loaded from a read-only input mount with no writes to the data directory. Verified the image user, CA bundle, absence of curl, legacy updater and development settings, and a writable new Docker volume. With no data and downloads disabled the probe exited 1 and Docker reported unhealthy with shortened test intervals.
+- **Limitations and rollback** — No registry pull, publication, actual publisher access or production rollout. Use the documented local image override before the 3.x tag is published. B13 owns versioning and workflow changes. To roll back, stop the stack, preserve the data root, rebuild accepted commit `8696ed0` and restore its matching Compose settings with an explicit local image. Record the B11 implementation commit on acceptance.
 
 ### B10 implementation and verification
 

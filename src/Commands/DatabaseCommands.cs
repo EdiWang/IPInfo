@@ -8,7 +8,7 @@ namespace IPInfo.Commands;
 
 internal sealed record CommandRequest(bool Status, string? Provider = null, bool Force = false)
 {
-    public const string Usage = "Usage: dotnet IPInfo.dll status | update [--provider <id>] [--force]";
+    public const string Usage = "Usage: dotnet IPInfo.dll status | update [--provider <id>] [--force] | healthcheck";
 
     public static bool IsCommand(string[] args) => args is [var first, ..] &&
         (first is "--force" or "--provider" or "--help" ||
