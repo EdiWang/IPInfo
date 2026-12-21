@@ -52,6 +52,9 @@ Core behaviors:
 - `src/Models/IpLookupResponse.cs` defines standard and detailed JSON.
 - Keep `src/Endpoints/openapi.json` and endpoint tests aligned with the routes.
 - `src/DatabaseManagement/` acquires and validates managed files.
+- `src/Commands/` handles status and update requests over same-user named pipes.
+  Keep CLI dispatch before web host construction. Only the running service
+  writes databases. Scheduled and manual requests share DatabaseUpdates.
 - `src/Services/IpDatabaseUpdater.cs` runs the updater in the API container.
 - `compose.yaml` runs a single API container with automatic database updates.
 - `deploy-vm.sh` migrates existing database files, prepares writable storage,

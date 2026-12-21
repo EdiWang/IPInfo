@@ -21,7 +21,8 @@ public sealed class LookupEndpointTests : IDisposable
     private WebApplicationFactory<Program> Factory(bool populated = true, bool negotiate = true) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("DatabaseUpdate:Enabled", "false")
+            builder.UseSetting("IPINFO_INSTANCE", Guid.NewGuid().ToString("N"))
+                .UseSetting("DatabaseUpdate:Enabled", "false")
                 .UseSetting("IpDatabases:DataDirectory", _files.Root)
                 .UseSetting("ForwardedHeaders:Mode", "TrustAll")
                 .UseSetting("Localization:UseAcceptLanguageHeader", negotiate.ToString());

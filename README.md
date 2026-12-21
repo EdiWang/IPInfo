@@ -222,6 +222,51 @@ and restart. Never edit an active file in place. To keep an existing
 `/data/qqwry.dat`, set `IpDatabases__Providers__Qqwry__Path=/data/qqwry.dat`.
 The updater leaves this legacy file untouched.
 
+### Local database commands
+
+Run these commands as the API user inside the running container. For standalone
+hosting, use the same OS account and the same published IPInfo.dll as the API.
+
+```sh
+docker exec ipinfo dotnet IPInfo.dll status
+docker exec ipinfo dotnet IPInfo.dll update
+docker exec ipinfo dotnet IPInfo.dll update --provider dbip-city-lite
+docker exec ipinfo dotnet IPInfo.dll update --provider ip2region --force
+```
+
+The current Compose file enables only `qqwry`. The other provider IDs are
+`dbip-city-lite`, `dbip-asn-lite` and `ip2region`. Enable a provider before
+targeting it. Selecting `ip2region` covers both address families.
+
+- `status` reads the running service's state without contacting publishers.
+  JSON output includes availability, update activity, version, checksum,
+  previous file, UTC timestamps and failure count. A successful status command
+  means the service answered. Check each file's `available` value separately.
+- `update` checks all enabled managed files or the selected provider.
+  Manual checks work with automatic updates disabled. Fixed paths are skipped.
+  A selection with only fixed paths fails. A busy file returns `Busy` while
+  other files can complete. The API activates successful downloads immediately.
+- `--force` bypasses freshness checks. It still respects
+  `DatabaseUpdate__Enabled=false`, validation and file ownership.
+  Identical content returns `Unchanged`.
+- Ctrl+C requests cancellation. Files already published remain active.
+
+The CLI uses a local named pipe restricted to the current user. It never
+starts another updater. There is no HTTP management route. If multiple
+instances use the same application directory and account, assign each
+a separate data root and a distinct `IPINFO_INSTANCE` environment variable.
+Use the same value in the corresponding CLI process.
+
+Per-file results go to standard output as JSON. Errors go to standard error.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Command succeeded |
+| 1 | Update denied, busy, failed or partially failed |
+| 2 | Invalid arguments |
+| 3 | Local API unavailable, connection interrupted or timed out |
+| 130 | Client cancelled |
+
 ## Health Checks
 
 `/health/live` reports whether the process can answer requests. It does not

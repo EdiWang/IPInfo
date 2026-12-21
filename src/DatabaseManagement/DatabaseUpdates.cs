@@ -30,6 +30,8 @@ internal sealed class DatabaseUpdates
                 .Select(f => new UpdateTarget(p.Id, f, p.AutoUpdate, databases.Storage[f]))).ToArray();
     }
 
+    public bool IsRunning(string key) => _targets.Any(t => t.Key == key && t.Gate.CurrentCount == 0);
+
     public IEnumerable<string> AutomaticKeys => _options.Enabled && _options.Automatic
         ? _targets.Where(t => t.Automatic).Select(t => t.Key) : [];
 
@@ -46,6 +48,8 @@ internal sealed class DatabaseUpdates
             await _slots.WaitAsync(token);
             try
             {
+                // A released slot can win the race with cancellation of a queued waiter.
+                token.ThrowIfCancellationRequested();
                 return await UpdateAsync(target, force, token);
             }
             finally

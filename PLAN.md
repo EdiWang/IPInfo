@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B8 accepted. B9 CLI and local IPC authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B8 accepted. B9 CLI and local IPC implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B9 only. Wait for owner acceptance before B10.
+**Authorized scope** — B9 complete. Wait for owner acceptance and authorization before B10.
 
 ### B0 evidence checklist
 
@@ -499,7 +499,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Accepted |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
-| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | In progress |
+| B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Awaiting acceptance |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
@@ -510,11 +510,19 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
 
+### B9 implementation and verification
+
+- **Scope** — Plan revision `7afde56`. `src/Program.cs` dispatches CLI commands before constructing the host. `src/Commands/` implements argument validation, bounded messages, a same-user named pipe and server-side execution. No HTTP route or independent updater was added. See README.md for exact invocations, JSON output and exit codes. Server and client use the same application directory, OS user and optional `IPINFO_INSTANCE`. Use separate instance names and data roots for multiple services under one account and directory.
+- **Behavior** — Status reports each enabled file, including fixed paths, without exposing paths or URLs. Updates select all managed files or one enabled provider. ip2region includes both families. The running API owns download permission, concurrency, integrity checks and activation. A busy or failed file produces a nonzero result, including partial failures. Disconnect and shutdown cancel pending work. A cancellation check after acquiring an update slot prevents queued requests starting during shutdown. Completed publications remain active. Four pipe connections can be served concurrently. A saturated or inaccessible pipe can time out. The CLI never falls back to writing files.
+- **Automated verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 361/361 in Debug and Release. Linux AMD64 ran 88/88 Release tests in CommandTests, IpDatabaseUpdaterTests, ReaderTests and QqwryDbProviderTests. Coverage includes independent CLI processes on both systems, malformed requests, disconnection, server shutdown, scheduling conflicts, fixed paths, force, disabled downloads, partial failure and unavailable IPC. Docker build from src and `docker compose config -q` passed.
+- **Manual verification** — Used `docker exec` with a non-root API and loopback fixtures in an isolated container. Targeted, forced and all-provider checks activated files immediately. Readiness and lookup returned 200. A competing QQWry update returned Busy and exit 1. Invalid arguments returned 2. UID 65534 lacked socket write access and received exit 3. UID 1654 retained status access. In a separate read-only container with writable /tmp and downloads disabled, status returned 0 and force returned 1 even with an enabling environment override on the client. No live publisher or production service was used.
+- **Rollback** — Stop the service and rebuild accepted B8 commit `f3c87bb`. Managed file formats are unchanged. Record the B9 implementation commit on acceptance. B10 operational changes remain pending.
+
 ### B8 implementation and verification
 
 - **Scope** — Plan revision `d732087`. B7 implementation `2c57a72` accepted. `src/DatabaseManagement/VersionStore.cs` owns immutable files and atomic metadata replacement. `src/Providers/LocalDatabase.cs` connects each managed file to the scheduler, opens a reader before committing the pointer and switches readers under a short lock. Requests already reading the old version finish before its disposal. Each XDB family has independent storage. The QQWry watcher, polling options and related tests have been removed. See README.md and AGENTS.md for operating instructions.
 - **Storage** — Use one application writer per data root. Reserved version names contain installation order, source month or tag when available, and SHA-256. The current and previous valid files survive cleanup. A committed pointer takes precedence over a newer interrupted write. Recover missing metadata from checksummed, readable files. Fallback sets repairNeeded so an eligible startup check bypasses freshness shortcuts. Missing check history or validators cannot be reconstructed. Fixed files never receive metadata. B7 staging files and the legacy root qqwry.dat are left untouched. Select existing data with fixed paths or allow new downloads.
-- **Age policy** — Default warning after 90 days, no hard expiry unless MaxAgeDays is set. Use embedded build dates or dated QQWry releases. Unknown dates remain usable. Track installation, check and update times separately. Public metadata and readiness redesign remain in B10. CLI work remains in B9.
+- **Age policy** — Default warning after 90 days, no hard expiry unless MaxAgeDays is set. Use embedded build dates or dated QQWry releases. Unknown dates remain usable. Track installation, check and update times separately. Public metadata and readiness redesign remain in B10.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 347/347 in both Debug and Release. Linux AMD64 ran the Release assembly under the non-root .NET 10 runtime with external networking disabled. All 74 tests in IpDatabaseUpdaterTests, ReaderTests and QqwryDbProviderTests passed. Tests include different MMDB revisions, overlapping XDB lookups, failed pointer replacement, simulated disk states before and after commit, damaged content, missing and malformed metadata, conditional checks, hard expiry and restart-only fixed files.
 - **Manual verification** — Docker build from src and `docker compose config -q` passed. A loopback fixture server inside an isolated Linux container supplied all five files to UID 1654. Verified five metadata files, successful readiness, public and QQWry-specific queries and sanitized logs. Killed the container after publication and reused the volume with downloads disabled. Readiness, / and /ip/8.8.8.8 returned 200. No external publisher or production deployment was involved. This checks process restart, not filesystem durability under power loss.
 - **Rollback** — Stop the application and preserve the data directory. Rebuild accepted B7 commit `2c57a72` with downloads disabled and point fixed paths at retained data files. Avoid running two writers. Accepted implementation `f3c87bb`.
@@ -649,7 +657,7 @@ The vector-index combined P95 rose to about 2.18 ms when reading a Windows-host 
 
 - **Activation experiment** — Four concurrent readers queried 8.8.8.8 and 2400:3200::1 while four distinct copies of the same City file were preloaded and published. Replace a temporary pointer by same-directory rename, switch the active reader under a short lock, wait for its predecessor's references to drain and then dispose. Old reads overlapped all four switches on each OS. The warmed run with both XDB generations resident completed 17,094 paired reads on Windows and 21,384 on Linux with zero failures. Windows process peak was 154 MiB and Linux 308 MiB. Linux cgroup peak was 702,357,504 bytes including temporary copies and filesystem cache. Measure actual steady-state and update peaks separately in B12.
 - **Recovery experiment** — An incomplete temporary pointer left the active file usable. Truncating the active copy after disposal triggered a reader failure and the previous copy opened successfully. This tested primitives with identical snapshots. See B8 for application recovery and concurrent XDB retirement tests.
-- **IPC experiment** — Parent and child .NET processes exchanged a request and response through `NamedPipeServerStream` with `CurrentUserOnly` and `NamedPipeClientStream` on Windows and Linux as the non-root container user. Prefer this shared API. Verify differing identities, socket permissions, competing CLI requests and actual `docker exec` behavior in B9.
+- **IPC experiment** — Parent and child .NET processes exchanged a request and response through `NamedPipeServerStream` with `CurrentUserOnly` and `NamedPipeClientStream` on Windows and Linux as the non-root container user. Prefer this shared API. See B9 for identity, permission and concurrency checks.
 
 #### Source conditions and items for owner review
 

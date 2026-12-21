@@ -4,7 +4,6 @@ using IPInfo.Providers;
 using IPInfo.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -49,21 +48,6 @@ public sealed class IpDatabaseUpdaterTests : IDisposable
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
             base.CreateTimer(callback, state, FastTimeout || FastSchedule && dueTime == TimeSpan.FromHours(24)
                 ? TimeSpan.FromMilliseconds(30) : dueTime, period);
-    }
-
-    private sealed class FakeHttp : HttpMessageHandler, IHttpClientFactory
-    {
-        public ConcurrentQueue<string> Requests { get; } = new();
-        public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Respond { get; set; } =
-            (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
-
-        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken token)
-        {
-            Requests.Enqueue(message.RequestUri!.AbsoluteUri);
-            return Respond(message, token);
-        }
     }
 
     private DatabaseUpdates Create()

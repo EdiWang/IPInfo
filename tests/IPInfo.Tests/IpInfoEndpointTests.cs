@@ -14,7 +14,8 @@ public sealed class IpInfoEndpointTests
     {
         using var files = new ReaderFixtures();
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("DatabaseUpdate:Enabled", "false")
+            builder.UseSetting("IPINFO_INSTANCE", Guid.NewGuid().ToString("N"))
+                .UseSetting("DatabaseUpdate:Enabled", "false")
                 .UseSetting("IpDatabases:DataDirectory", files.Root));
         using var client = factory.CreateClient();
         using var live = await client.GetAsync("/health/live", TestContext.Current.CancellationToken);
@@ -260,7 +261,8 @@ public sealed class IpInfoEndpointTests
         using var files = new ReaderFixtures();
         var xdb = files.Write("6.xdb", ReaderFixtures.Xdb(6, "Japan|0|Tokyo|ISP|JP"));
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("DatabaseUpdate:Enabled", "false")
+            builder.UseSetting("IPINFO_INSTANCE", Guid.NewGuid().ToString("N"))
+                .UseSetting("DatabaseUpdate:Enabled", "false")
                 .UseSetting("IpDatabases:DataDirectory", files.Root)
                 .UseSetting("ForwardedHeaders:Mode", "TrustAll")
                 .UseSetting("IpDatabases:Providers:Ip2Region:IPv6Path", xdb));
@@ -330,7 +332,8 @@ public sealed class IpInfoEndpointTests
                 builder.UseSetting("IpDatabases:Providers:Ip2Region:Enabled", "false");
                 builder.UseSetting("IpDatabases:Providers:Qqwry:Enabled", "true");
                 builder.UseSetting("IpDatabases:Providers:Qqwry:Path", dbPath);
-                builder.UseSetting("DatabaseUpdate:Enabled", "false");
+                builder.UseSetting("IPINFO_INSTANCE", Guid.NewGuid().ToString("N"))
+                    .UseSetting("DatabaseUpdate:Enabled", "false");
                 builder.UseSetting("RateLimiting:PerIpPerSecond", perIpPerSecond.ToString());
                 builder.UseSetting("RateLimiting:GlobalPerSecond", "1000");
             });

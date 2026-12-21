@@ -4,7 +4,7 @@ using IPInfo.Services;
 
 namespace IPInfo.Providers;
 
-internal interface IManagedDatabase
+internal interface ILocalDatabase
 {
     DownloadState? Current { get; }
     DatabaseMetadata Metadata { get; }
@@ -15,19 +15,19 @@ internal interface IManagedDatabase
 
 internal sealed class DatabaseStorage(UpdateOptions options, TimeProvider time)
 {
-    private readonly Dictionary<DatabaseFile, IManagedDatabase> _managed = [];
-    public IManagedDatabase this[DatabaseFile file] => _managed[file];
+    private readonly Dictionary<DatabaseFile, ILocalDatabase> _files = [];
+    public ILocalDatabase this[DatabaseFile file] => _files[file];
 
     public LocalDatabase<T> Open<T>(string provider, DatabaseFile file, string extension,
         Func<string, T> open, ILogger logger) where T : class
     {
         var database = new LocalDatabase<T>(file, extension, open, logger, provider, options, time);
-        if (file.IsManaged) _managed.Add(file, database);
+        _files.Add(file, database);
         return database;
     }
 }
 
-internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T : class
+internal sealed class LocalDatabase<T> : ILocalDatabase, IDisposable where T : class
 {
     private sealed class Generation(T reader, DbFileInfo info, long build, DateTimeOffset? published) : IDisposable
     {
@@ -46,6 +46,7 @@ internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T :
     private readonly ILogger _logger;
     private readonly string _provider;
     private readonly VersionStore _store;
+    private readonly bool _managed;
     private readonly UpdateOptions _options;
     private readonly TimeProvider _time;
     private readonly DbFileInfo _missing;
@@ -69,6 +70,7 @@ internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T :
         _open = open;
         _provider = provider;
         _logger = logger;
+        _managed = file.IsManaged;
         _store = new(provider, file, extension, logger);
         _options = options;
         _time = time;
@@ -162,6 +164,7 @@ internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T :
 
     public void Activate(DownloadState candidate)
     {
+        if (!_managed) throw new InvalidOperationException("Fixed file.");
         lock (_writer)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -194,6 +197,7 @@ internal sealed class LocalDatabase<T> : IManagedDatabase, IDisposable where T :
 
     public void RecordCheck(DownloadState? state, int failures)
     {
+        if (!_managed) throw new InvalidOperationException("Fixed file.");
         lock (_writer)
         {
             var now = _time.GetUtcNow();

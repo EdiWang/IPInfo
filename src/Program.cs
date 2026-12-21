@@ -1,3 +1,4 @@
+using IPInfo.Commands;
 using IPInfo.Configuration;
 using IPInfo.Endpoints;
 using IPInfo.Services;
@@ -6,6 +7,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using System.Reflection;
 using System.Threading.RateLimiting;
+
+if (CommandRequest.IsCommand(args))
+    return await CommandClient.RunAsync(args);
 
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
@@ -22,6 +26,9 @@ builder.Logging.AddSimpleConsole(options =>
 
 // ── IP Databases ─────────────────────────────────────────────────
 builder.Services.AddIpInfoServices();
+builder.Services.AddSingleton(sp => new CommandPipe(sp.GetRequiredService<IConfiguration>()["IPINFO_INSTANCE"]));
+builder.Services.AddSingleton<DatabaseCommands>();
+builder.Services.AddHostedService<CommandServer>();
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
     .AddCheck<IpDatabaseHealthCheck>("ip-databases", tags: ["ready"]);
@@ -101,5 +108,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapIpInfoEndpoints();
 
 app.Run();
+return 0;
 
 public partial class Program;
