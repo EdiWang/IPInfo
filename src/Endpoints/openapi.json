@@ -68,7 +68,7 @@
             "description": "File metadata",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DatabaseInfo"}}}
           },
-          "503": {"$ref": "#/components/responses/Unavailable"}
+          "429": {"$ref": "#/components/responses/Limited"}
         }
       }
     },
@@ -76,7 +76,7 @@
       "get": {
         "operationId": "liveness",
         "summary": "Check process liveness",
-        "responses": {"200": {"description": "Live", "content": {"text/plain": {"schema": {"type": "string"}}}}}
+        "responses": {"200": {"description": "Live", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}}}
       }
     },
     "/health/ready": {
@@ -84,8 +84,8 @@
         "operationId": "readiness",
         "summary": "Check database readiness",
         "responses": {
-          "200": {"description": "Ready", "content": {"text/plain": {"schema": {"type": "string"}}}},
-          "503": {"description": "Not ready", "content": {"text/plain": {"schema": {"type": "string"}}}}
+          "200": {"description": "Healthy or Degraded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}},
+          "503": {"description": "Unhealthy", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}}
         }
       }
     },
@@ -93,7 +93,10 @@
       "get": {
         "operationId": "openApi",
         "summary": "Read the API description",
-        "responses": {"200": {"description": "OpenAPI document", "content": {"application/json": {"schema": {"type": "object"}}}}}
+        "responses": {
+          "200": {"description": "OpenAPI document", "content": {"application/json": {"schema": {"type": "object"}}}},
+          "429": {"$ref": "#/components/responses/Limited"}
+        }
       }
     }
   },
@@ -313,25 +316,45 @@
         },
         "required": ["status", "title"]
       },
+      "HealthStatus": {"type": "string", "enum": ["Healthy", "Degraded", "Unhealthy"]},
+      "Health": {
+        "type": "object",
+        "properties": {"status": {"$ref": "#/components/schemas/HealthStatus"}},
+        "required": ["status"],
+        "additionalProperties": false
+      },
       "DatabaseInfo": {
         "type": "object",
         "properties": {
+          "status": {"$ref": "#/components/schemas/HealthStatus"},
           "databases": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "fileName": {"type": "string"},
-                "sizeMb": {"type": "number"},
-                "lastUpdatedUtc": {"type": "string", "format": "date-time"},
-                "available": {"type": "boolean"}
+                "provider": {"type": "string"},
+                "type": {"type": "string", "enum": ["mmdb", "xdb", "dat"]},
+                "ipVersions": {"type": "array", "items": {"type": "integer", "enum": [4, 6]}},
+                "available": {"type": "boolean"},
+                "version": {"type": ["string", "null"]},
+                "sizeBytes": {"type": ["integer", "null"], "minimum": 0},
+                "automatic": {"type": "boolean"},
+                "stale": {"type": ["boolean", "null"]},
+                "publishedUtc": {"type": ["string", "null"], "format": "date-time"},
+                "installedUtc": {"type": ["string", "null"], "format": "date-time"},
+                "lastCheckUtc": {"type": ["string", "null"], "format": "date-time"},
+                "lastSuccessfulCheckUtc": {"type": ["string", "null"], "format": "date-time"},
+                "lastUpdateUtc": {"type": ["string", "null"], "format": "date-time"},
+                "source": {"type": "string", "format": "uri"},
+                "license": {"type": ["string", "null"]},
+                "attribution": {"type": "string"}
               },
-              "required": ["fileName", "sizeMb", "lastUpdatedUtc", "available"],
+              "required": ["provider", "type", "ipVersions", "available", "version", "sizeBytes", "automatic", "stale", "publishedUtc", "installedUtc", "lastCheckUtc", "lastSuccessfulCheckUtc", "lastUpdateUtc", "source", "license", "attribution"],
               "additionalProperties": false
             }
           }
         },
-        "required": ["databases"],
+        "required": ["status", "databases"],
         "additionalProperties": false
       }
     }

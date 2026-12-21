@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B9 accepted. B10 operational pipeline authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B9 accepted. B10 operational pipeline implemented and awaiting owner acceptance on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B10 only. Wait for owner acceptance before B11.
+**Authorized scope** — B10 complete. Wait for owner acceptance and authorization before B11.
 
 ### B0 evidence checklist
 
@@ -500,7 +500,7 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Accepted |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
-| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | In progress |
+| B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Awaiting acceptance |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Pending |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
@@ -509,6 +509,14 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 ### Record for every batch
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+
+### B10 implementation and verification
+
+- **Scope** — Plan revision `8854972`. B9 implementation `95be101` accepted. `src/Services/DatabaseStatus.cs` provides the shared readiness and public metadata model. `IpDatabaseHealthCheck.cs`, `OperationalPipeline.cs`, `Program.cs` and `IpInfoEndpoints.cs` implement section 9. Both probes return JSON and bypass limits. The metadata report returns 200 regardless of database availability. Ordinary request limits still apply. Each required provider must have all its files available. Required IP families can be served by any enabled location provider. Unknown publication dates and data licenses stay null. The report uses only public catalog links.
+- **Limits and diagnostics** — Resolve the peer once before rate limiting. Combine a global fixed window with per-client partitions for lookup, plain and metadata routes. Group IPv6 by /64 unless configured otherwise. `OperationMetrics.cs` uses the IPInfo meter and opt-in success logs. Suppress framework request URL logs and deduplicate failures and recovery by address family. See README.md for flags, metrics and response examples. Updated AGENTS.md and embedded OpenAPI 3.1.
+- **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 380/380 in both Debug and Release. All 380 Release tests also passed in the non-root Linux AMD64 runtime with external networking disabled and a test-only content root manifest for Linux. `OperationsTests.cs` covers the readiness matrix, private metadata, invalid stored versions, independent query logging flags, meter instruments, cross-client quotas, prefix lengths and probe exemptions. Docker build from src and `docker compose config -q` passed.
+- **Manual verification** — Isolated container with local generated QQWry data and automatic framework forwarding requested. Trusted resolution stopped at the first untrusted peer. Empty storage returned live 200 and ready 503. CLI installation brought readiness to Degraded 200, and /, /ip/plain and /ip/8.8.8.8 returned 200. The five-entry report excluded private mirror details. JSON console logs showed failure and recovery without the sample IPs, user agent or mirror token. A second run with five read-only fixtures returned Healthy. Independent validators checked the served OpenAPI document and actual responses from both probes, database info and an explicit IP lookup.
+- **Limitations and rollback** — The read-only Windows bind mount needed connection retries during Linux container startup. Measure startup separately in B12 before drawing performance conclusions. Tests used generated files without an external publisher or production deployment. Rebuild accepted B9 commit `95be101` to restore prior HTTP behavior. Data formats are unchanged. Record the B10 implementation commit on acceptance.
 
 ### B9 implementation and verification
 
@@ -522,7 +530,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 
 - **Scope** — Plan revision `d732087`. B7 implementation `2c57a72` accepted. `src/DatabaseManagement/VersionStore.cs` owns immutable files and atomic metadata replacement. `src/Providers/LocalDatabase.cs` connects each managed file to the scheduler, opens a reader before committing the pointer and switches readers under a short lock. Requests already reading the old version finish before its disposal. Each XDB family has independent storage. The QQWry watcher, polling options and related tests have been removed. See README.md and AGENTS.md for operating instructions.
 - **Storage** — Use one application writer per data root. Reserved version names contain installation order, source month or tag when available, and SHA-256. The current and previous valid files survive cleanup. A committed pointer takes precedence over a newer interrupted write. Recover missing metadata from checksummed, readable files. Fallback sets repairNeeded so an eligible startup check bypasses freshness shortcuts. Missing check history or validators cannot be reconstructed. Fixed files never receive metadata. B7 staging files and the legacy root qqwry.dat are left untouched. Select existing data with fixed paths or allow new downloads.
-- **Age policy** — Default warning after 90 days, no hard expiry unless MaxAgeDays is set. Use embedded build dates or dated QQWry releases. Unknown dates remain usable. Track installation, check and update times separately. Public metadata and readiness redesign remain in B10.
+- **Age policy** — Default warning after 90 days, no hard expiry unless MaxAgeDays is set. Use embedded build dates or dated QQWry releases. Unknown dates remain usable. Track installation, check and update times separately.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 347/347 in both Debug and Release. Linux AMD64 ran the Release assembly under the non-root .NET 10 runtime with external networking disabled. All 74 tests in IpDatabaseUpdaterTests, ReaderTests and QqwryDbProviderTests passed. Tests include different MMDB revisions, overlapping XDB lookups, failed pointer replacement, simulated disk states before and after commit, damaged content, missing and malformed metadata, conditional checks, hard expiry and restart-only fixed files.
 - **Manual verification** — Docker build from src and `docker compose config -q` passed. A loopback fixture server inside an isolated Linux container supplied all five files to UID 1654. Verified five metadata files, successful readiness, public and QQWry-specific queries and sanitized logs. Killed the container after publication and reused the volume with downloads disabled. Readiness, / and /ip/8.8.8.8 returned 200. No external publisher or production deployment was involved. This checks process restart, not filesystem durability under power loss.
 - **Rollback** — Stop the application and preserve the data directory. Rebuild accepted B7 commit `2c57a72` with downloads disabled and point fixed paths at retained data files. Avoid running two writers. Accepted implementation `f3c87bb`.
@@ -542,7 +550,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Validation** — Reject repeated, empty or invalid lang, provider and details values before handling special addresses. Named providers restrict all reads. Special addresses produce empty diagnostics. Plain text requires only a resolved caller. The endpoint applies Content-Language and Vary according to negotiation. Program.cs enables Problem Details for unhandled failures and empty error responses and includes Retry-After on 429.
 - **Verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 304/304 in Debug and Release. Endpoint tests cover both address families, all three lookup routes, exact fields, original records, language headers, partial availability, healthy misses, explicit ASN-only success without geography, malformed options, cold start, plain text and errors.
 - **Manual checks** — Docker build from src succeeded. An offline Linux container loaded five generated read-only fixtures. Verified self, IPv4, IPv6, plain text, original QQWry, ASN-only, English and Chinese, special addresses, invalid language (400), unsupported family (422), metadata and both health endpoints. Independent OpenAPI validators checked the served 3.1 document, both examples and ten actual JSON responses. Validation tools and fixtures are external to the application.
-- **Remaining work** — Keep the embedded `src/Endpoints/openapi.json` synchronized with route changes. The current metadata endpoint returns 503 with no location file, and health still uses the all-files readiness check and plain text. B10 owns their final schemas, rate-limit policies and logging. B13 owns the release version.
+- **Remaining work** — Keep the embedded `src/Endpoints/openapi.json` synchronized with route changes. See B10 for the health, metadata, rate-limit and logging contracts. B13 owns the release version.
 - **Rollback** — Revert accepted implementation `7c9ea50` to restore the B5 array response.
 
 ### B5 implementation and verification
@@ -571,7 +579,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Caller** — `Program.cs` and `ClientIpResolver` resolve the caller once before rate limiting. The application owns X-Forwarded-For parsing and disables automatic framework forwarding. In Trusted mode an empty or invalid hop stops traversal. Configure actual peers before deploying behind a proxy. See README.md for settings.
 - **HTTP** — `IpInfoEndpoints` and `IpLookupService` support both families for self and explicit queries. Removed the global database gate. Special addresses bypass readers and return null data fields. Family support and availability determine 422 and 503 for public targets.
 - **Verification** — `dotnet build src/IPInfo.csproj` succeeded with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 208/208. Tests cover address boundaries and exceptions, strict parsing, mapped networks, multi-line proxy chains, trust limits, rate keys, offline special addresses and IPv6-only data.
-- **Manual checks** — Docker build from src passed. Offline Linux containers with generated QQWry and IPv6 XDB fixtures and automatic framework forwarding enabled at the host returned 127.0.0.1 by default and in Disabled mode, 1.1.1.8 with the configured trusted chain and 8.8.8.8 in TrustAll. Mapped IPv4, IPv6, loopback, metadata and liveness returned 200. Abbreviated IPv4 returned 400. With the IPv4 XDB intentionally missing, readiness still returned 503 under the current all-files policy.
+- **Manual checks** — Docker build from src passed. Offline Linux containers with generated QQWry and IPv6 XDB fixtures and automatic framework forwarding enabled at the host returned 127.0.0.1 by default and in Disabled mode, 1.1.1.8 with the configured trusted chain and 8.8.8.8 in TrustAll. Mapped IPv4, IPv6, loopback, metadata and liveness returned 200. Abbreviated IPv4 returned 400.
 - **Rollback** — Revert accepted implementation `17d3f64` to restore B2. This also restores unrestricted forwarding and IPv4-only HTTP location queries. No operator files or deployments changed.
 
 ### B2 implementation and verification

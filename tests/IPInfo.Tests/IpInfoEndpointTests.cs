@@ -177,15 +177,18 @@ public sealed class IpInfoEndpointTests
         var root = document.RootElement;
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var database = root.GetProperty("databases").EnumerateArray().Single();
-        Assert.Equal(System.IO.Path.GetFileName(file.Path), database.GetProperty("fileName").GetString());
-        Assert.True(database.TryGetProperty("sizeMb", out _));
-        Assert.True(database.TryGetProperty("lastUpdatedUtc", out _));
+        Assert.Equal("Healthy", root.GetProperty("status").GetString());
+        Assert.Equal("qqwry", database.GetProperty("provider").GetString());
+        Assert.Equal("dat", database.GetProperty("type").GetString());
+        Assert.False(database.GetProperty("automatic").GetBoolean());
+        Assert.True(database.GetProperty("sizeBytes").GetInt64() > 0);
+        Assert.DoesNotContain(Path.GetFileName(file.Path), root.GetRawText());
         Assert.True(database.GetProperty("available").GetBoolean());
         Assert.False(root.TryGetProperty("path", out _));
     }
 
     [Fact]
-    public async Task DbInfo_ReturnsServiceUnavailable_WhenDatabaseIsMissing()
+    public async Task DbInfo_ReturnsUnhealthyMetadata_WhenDatabaseIsMissing()
     {
         var missingPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{Guid.NewGuid():N}.dat");
         using var factory = CreateFactory(missingPath);
@@ -195,8 +198,10 @@ public sealed class IpInfoEndpointTests
             "/db-info",
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var report = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Unhealthy", report.GetProperty("status").GetString());
+        Assert.False(report.GetProperty("databases")[0].GetProperty("available").GetBoolean());
     }
 
     [Fact]

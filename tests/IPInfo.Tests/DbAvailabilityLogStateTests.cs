@@ -1,4 +1,5 @@
 using IPInfo.Services;
+using System.Net.Sockets;
 using Xunit;
 
 namespace IPInfo.Tests;
@@ -10,11 +11,14 @@ public sealed class DbAvailabilityLogStateTests
     {
         var state = new DbAvailabilityLogState();
 
-        Assert.True(state.TryMarkUnavailable());
-        Assert.False(state.TryMarkUnavailable());
+        Assert.True(state.TryMarkUnavailable(AddressFamily.InterNetwork));
+        Assert.False(state.TryMarkUnavailable(AddressFamily.InterNetwork));
 
-        state.MarkAvailable();
+        Assert.False(state.TryMarkRecovered(AddressFamily.InterNetworkV6));
+        Assert.False(state.TryMarkUnavailable(AddressFamily.InterNetwork));
+        Assert.True(state.TryMarkRecovered(AddressFamily.InterNetwork));
+        Assert.False(state.TryMarkRecovered(AddressFamily.InterNetwork));
 
-        Assert.True(state.TryMarkUnavailable());
+        Assert.True(state.TryMarkUnavailable(AddressFamily.InterNetwork));
     }
 }

@@ -18,9 +18,9 @@ internal sealed class IpLookupService(
         var resolution = resolver.Resolve(ip, provider);
         if (provider is null && resolution.Sources.Count > 0)
         {
-            if (resolution.Status == ResolutionStatus.Success)
-                logState.MarkAvailable();
-            else if (resolution.Status == ResolutionStatus.Unavailable && logState.TryMarkUnavailable())
+            if (resolution.Status == ResolutionStatus.Success && logState.TryMarkRecovered(ip.AddressFamily))
+                logger.LogInformation("Location lookups recovered for {Family}.", ip.AddressFamily);
+            else if (resolution.Status == ResolutionStatus.Unavailable && logState.TryMarkUnavailable(ip.AddressFamily))
                 logger.LogError("No location database completed the lookup for {Family}.", ip.AddressFamily);
         }
         return resolution;

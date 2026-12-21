@@ -91,21 +91,40 @@ IPInfo can combine and localize data. See the [offline name index notices](src/L
 
 ### `/db-info` Response
 
+The public database report returns HTTP 200 even when no database is
+available. Its status follows readiness. Each enabled file gets an entry.
+ip2region has separate IPv4 and IPv6 entries. The example shows a single
+fixed QQWry file.
+
 ```json
 {
+  "status": "Healthy",
   "databases": [
     {
-      "fileName": "qqwry.dat",
-      "sizeMb": 10.42,
-      "lastUpdatedUtc": "2025-01-01T00:00:00Z",
-      "available": true
+      "provider": "qqwry",
+      "type": "dat",
+      "ipVersions": [4],
+      "available": true,
+      "version": null,
+      "sizeBytes": 10926162,
+      "automatic": false,
+      "stale": null,
+      "publishedUtc": null,
+      "installedUtc": null,
+      "lastCheckUtc": null,
+      "lastSuccessfulCheckUtc": null,
+      "lastUpdateUtc": null,
+      "source": "https://github.com/metowolf/qqwry.dat",
+      "license": null,
+      "attribution": "QQWry"
     }
   ]
 }
 ```
 
-`/db-info` is public but does not expose the full configured database path. If
-all configured databases are unavailable, it returns `HTTP 503`.
+Unknown values are null. Source links point to public projects. Paths,
+filenames, private mirrors and credentials are excluded. An unknown data
+license requires independent review before use or redistribution.
 
 ### Error Response (RFC 7807)
 
@@ -128,7 +147,11 @@ all configured databases are unavailable, it returns `HTTP 503`.
 When exceeded, the API returns `HTTP 429 Too Many Requests` with `Retry-After` in seconds.
 
 Per-IP limiting and self lookup share one normalized address.
-IPv4-mapped IPv6 addresses are normalized to IPv4.
+IPv4-mapped IPv6 addresses are normalized to IPv4. Native IPv6 clients
+share a quota by /64 by default. Set `RateLimiting:IPv6PrefixLength` to
+128 to count individual IPv6 addresses. The prefix only affects the quota.
+Lookups, plain text and database metadata consume both limits. Health
+probes are exempt. Set `RateLimiting:Enabled=false` to disable both limits.
 
 ## Reverse proxies
 
@@ -169,6 +192,10 @@ apply the framework's automatic forwarding pass.
 | `DatabaseUpdate:Automatic` | `true` | Permit startup and periodic checks |
 | `DatabaseUpdate:DefaultIntervalHours` | `24` | Hours between successful checks |
 | `DatabaseUpdate:MaxConcurrentUpdates` | `2` | Maximum concurrent file updates |
+| `HealthChecks:RequiredProviders` | `[]` | Provider IDs for which every enabled file must be available |
+| `HealthChecks:RequiredIpVersions` | `[]` | Required location coverage, 4 and/or 6 |
+| `RateLimiting:Enabled` | `true` | Enable fixed windows |
+| `RateLimiting:IPv6PrefixLength` | `64` | IPv6 quota prefix from 1 to 128 |
 | `RateLimiting:PerIpPerSecond` | `10` | Per-client IP requests per second |
 | `RateLimiting:GlobalPerSecond` | `100` | Global requests per second |
 | `DatabaseUpdate:StaleWarningDays` | `90` | Warn once per loaded version at this publication age |
@@ -269,11 +296,36 @@ Per-file results go to standard output as JSON. Errors go to standard error.
 
 ## Health Checks
 
-`/health/live` reports whether the process can answer requests. It does not
-require the database.
+`/health/live` returns HTTP 200 and `{"status":"Healthy"}` while the process
+can answer requests. Use `/health/ready` for traffic and deployment checks.
 
-`/health/ready` requires all configured database providers to be loaded and is
-used by Docker Compose and the VM deployment script.
+| Readiness | HTTP | Condition |
+|---|---|---|
+| Healthy | 200 | All enabled files are usable |
+| Degraded | 200 | At least one location file works and all configured requirements are met, but some files are unavailable |
+| Unhealthy | 503 | No usable location file or a required provider or IP family is unavailable |
+
+Readiness requires every file of a required provider. For example, requiring
+`ip2region` requires both families. To accept IPv6 from any location provider,
+set `HealthChecks__RequiredIpVersions__0=6`. ASN alone cannot satisfy location
+coverage. An individual lookup may still return 422 or 503 while readiness
+returns 200.
+
+## Logging and metrics
+
+Production and container logs use JSON. Local Development uses readable
+console output. Configure retention and rotation on the host. Query success
+logs are off by default. Set `QueryLogging:Enabled=true` to enable them.
+`IncludeQueryIp` defaults to true. `IncludeClientIp`, `IncludeLocation` and
+`IncludeUserAgent` default to false. These switches are independent within
+`QueryLogging`. IPInfo suppresses framework request URL logging. Check reverse
+proxy access logs separately for addresses and query strings.
+
+The .NET meter `IPInfo` publishes `ipinfo.lookups` and
+`ipinfo.lookup.duration` (seconds) by HTTP status, `ipinfo.database.available`
+(1 or 0) and `ipinfo.update.failures` by database key, and
+`ipinfo.rate_limit.rejections`. Metrics use bounded tags and stay local unless
+you configure a collector. There is no public metrics route.
 
 ## Getting Started
 
@@ -380,7 +432,7 @@ Tests use generated MMDB, XDB and QQWry fixtures and do not require a real datab
   literals return 400. Special addresses return 200 even without database files.
 - In Docker Compose deployments, the API user owns the writable data directory.
 - `/health/live` stays available when the database is missing.
-- `/health/ready` returns unhealthy when any configured database is missing.
+- `/health/ready` reflects location coverage and configured requirements.
 - Request paths can contain IP addresses. Review framework and proxy logs before deployment.
 - Do not commit real database files, deployment data, or registry credentials.
 

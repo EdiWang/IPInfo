@@ -15,10 +15,10 @@ Core behaviors:
 - `GET /ip/{ip}` resolves a specific IPv4 or IPv6 address.
 - `GET /ip/plain` returns the normalized caller address without a lookup.
 - `GET /openapi/v3.json` serves the embedded API document.
-- `GET /db-info` returns metadata for the configured database file.
+- `GET /db-info` returns status and public metadata per enabled file.
 - `GET /health/live` reports process liveness.
-- `GET /health/ready` reports readiness and requires all enabled files to be
-  available.
+- `GET /health/ready` requires a usable location file and configured provider
+  and family requirements. Partial coverage can be Degraded with HTTP 200.
 - The API supports reverse proxy scenarios with `X-Forwarded-For`.
 - The API has both global and per-client-IP fixed-window rate limits.
 - All readers load local files. Managed files activate immediately. Fixed paths require restart.
@@ -45,8 +45,8 @@ Core behaviors:
   endpoint handlers, logging, and rate-limiting partition keys.
 - `src/Services/DbAvailabilityLogState.cs` prevents repeated per-request error
   logs while the database is unavailable.
-- `src/Services/QqwryDbHealthCheck.cs` implements the readiness dependency
-  check for enabled databases.
+- `src/Services/DatabaseStatus.cs` supplies readiness and public metadata.
+- `src/Services/OperationalPipeline.cs` registers probes, metrics and limits.
 - `src/Services/ProblemDetailsResponse.cs` writes consistent
   `application/problem+json` responses for middleware-level failures.
 - `src/Models/IpLookupResponse.cs` defines standard and detailed JSON.
@@ -125,8 +125,11 @@ Rate limiting defaults live in `src/appsettings.json`:
 - Keep liveness and readiness independent of lookup checks.
 - Docker and deployment readiness checks should use `/health/ready`, not
   `/health/live`.
-- `/db-info` is public, but must not expose the full configured database path.
-  It should still return `503` when the database is unavailable.
+- `/db-info` returns 200 even when all files are unavailable. Keep paths,
+  filenames, private download URLs and credentials out of public metadata.
+- Exempt both health probes from rate limits. Preserve independent global
+  and per-client limits and group IPv6 clients by the configured prefix.
+- Keep detailed query logging opt-in. Avoid addresses in metric tags.
 - `QqwryDbProvider` rejects suspiciously small files to avoid reading partially
   written databases. Keep this protection when changing reload behavior.
 - The native updater writes temporary files beside their destination and uses

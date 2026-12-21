@@ -10,6 +10,7 @@ internal sealed record UpdateAttempt(UpdateResult Result, TimeSpan Delay);
 internal sealed class DatabaseUpdates
 {
     private readonly UpdateOptions _options;
+    private readonly OperationMetrics? _metrics;
     private readonly DatabaseDownloader _downloader;
     private readonly TimeProvider _time;
     private readonly ILogger<DatabaseUpdates> _logger;
@@ -18,8 +19,9 @@ internal sealed class DatabaseUpdates
 
     public DatabaseUpdates(ProviderCatalog catalog, IOptions<IpInfoOptions> options,
         IpDatabaseProviderCollection databases, DatabaseDownloader downloader, TimeProvider time,
-        ILogger<DatabaseUpdates> logger)
+        ILogger<DatabaseUpdates> logger, OperationMetrics? metrics = null)
     {
+        _metrics = metrics;
         _options = options.Value.DatabaseUpdate;
         _downloader = downloader;
         _time = time;
@@ -87,6 +89,7 @@ internal sealed class DatabaseUpdates
         {
             token.ThrowIfCancellationRequested();
             var remote = ex as RemoteFailure;
+            _metrics?.UpdateFailed(target.Key);
             var failures = ++target.Failures;
             target.Database.RecordCheck(null, failures);
             var delay = RetryDelay(failures, target.Database.IsAvailable, interval, remote);

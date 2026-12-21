@@ -11,16 +11,15 @@ public static class IpInfoEndpoints
     public static void MapIpInfoEndpoints(this WebApplication app)
     {
         var ipGroup = app.MapGroup("/")
-            .RequireRateLimiting("global")
             .RequireRateLimiting("per-ip");
 
-        ipGroup.MapGet("/", HandleSelfLookup);
-        ipGroup.MapGet("/ip", HandleSelfLookup);
+        ipGroup.MapGet("/", HandleSelfLookup).AddEndpointFilter<LookupObserver>();
+        ipGroup.MapGet("/ip", HandleSelfLookup).AddEndpointFilter<LookupObserver>();
         ipGroup.MapGet("/ip/plain", (HttpContext ctx) =>
             ctx.Features.Get<ClientIpResolution>() is { } caller
                 ? Results.Text(caller.Address.ToString(), "text/plain")
                 : MissingCaller());
-        ipGroup.MapGet("/ip/{ip}", HandleSpecificLookup);
+        ipGroup.MapGet("/ip/{ip}", HandleSpecificLookup).AddEndpointFilter<LookupObserver>();
 
         using var document = typeof(IpInfoEndpoints).Assembly.GetManifestResourceStream("IPInfo.Endpoints.openapi.json")
             ?? throw new InvalidOperationException("Missing OpenAPI document.");
@@ -28,20 +27,7 @@ public static class IpInfoEndpoints
         document.ReadExactly(json);
         app.MapGet("/openapi/v3.json", () => Results.Bytes(json, "application/json"));
 
-        app.MapGet("/db-info", (IpDatabaseProviderCollection databases) =>
-        {
-            if (!databases.HasAnyAvailable) return Unavailable();
-            return Results.Ok(new
-            {
-                databases = databases.GetFileInfos().Select(info => new
-                {
-                    fileName = Path.GetFileName(info.Path),
-                    sizeMb = Math.Round(info.SizeBytes / 1024.0 / 1024.0, 2),
-                    lastUpdatedUtc = info.LastUpdatedUtc,
-                    available = info.IsAvailable
-                })
-            });
-        });
+        ipGroup.MapGet("/db-info", (DatabaseStatus status) => Results.Ok(status.PublicInfo()));
     }
 
     private static IResult HandleSelfLookup(HttpContext ctx, LanguageNegotiator languages, IpLookupService lookup) =>

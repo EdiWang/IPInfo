@@ -4,11 +4,15 @@ using IPInfo.Services;
 
 namespace IPInfo.Providers;
 
+internal sealed record FileSnapshot(bool Available, long? SizeBytes, DateTimeOffset? PublishedUtc,
+    bool? Stale, DatabaseMetadata Metadata);
+
 internal interface ILocalDatabase
 {
     DownloadState? Current { get; }
     DatabaseMetadata Metadata { get; }
     bool IsAvailable { get; }
+    FileSnapshot Snapshot();
     void Activate(DownloadState candidate);
     void RecordCheck(DownloadState? state, int failures);
 }
@@ -56,6 +60,15 @@ internal sealed class LocalDatabase<T> : ILocalDatabase, IDisposable where T : c
     public DownloadState? Current { get; private set; }
     public DatabaseMetadata Metadata { get; private set; } = new();
     public bool IsAvailable { get { lock (_sync) return Usable(_active); } }
+    public FileSnapshot Snapshot()
+    {
+        lock (_sync)
+        {
+            var available = Usable(_active, out var stale);
+            return new(available, _active?.Info.SizeBytes, _active?.Published, stale, Metadata);
+        }
+    }
+
     public DbFileInfo Info
     {
         get
@@ -189,8 +202,7 @@ internal sealed class LocalDatabase<T> : ILocalDatabase, IDisposable where T : c
                 throw;
             }
             Current = state;
-            Metadata = metadata;
-            Swap(next);
+            Swap(next, metadata);
             _store.Maintain(() => _store.Prune(metadata));
         }
     }
@@ -215,17 +227,21 @@ internal sealed class LocalDatabase<T> : ILocalDatabase, IDisposable where T : c
         }
     }
 
-    private bool Usable(Generation? value)
+    private bool Usable(Generation? value) => Usable(value, out _);
+
+    private bool Usable(Generation? value, out bool? stale)
     {
+        stale = null;
         if (value is null) return false;
         if (value.Published is not { } date) return true;
         var age = (_time.GetUtcNow() - date).TotalDays;
         var expired = age >= _options.MaxAgeDays;
-        if (!value.Warned && (expired || age >= (_options.StaleWarningDays ?? 90)))
+        stale = expired || age >= (_options.StaleWarningDays ?? 90);
+        if (!value.Warned && stale.Value)
         {
             value.Warned = true;
-            _logger.LogWarning("Database {File} published {Publication} is stale. Expired: {Expired}",
-                Path.GetFileName(value.Info.Path), date, expired);
+            _logger.LogWarning("Database {Provider} published {Publication} is stale. Expired: {Expired}",
+                _provider, date, expired);
         }
         return !expired;
     }
@@ -247,13 +263,14 @@ internal sealed class LocalDatabase<T> : ILocalDatabase, IDisposable where T : c
         }
     }
 
-    private void Swap(Generation? next)
+    private void Swap(Generation? next, DatabaseMetadata? metadata = null)
     {
         Generation? old;
         lock (_sync)
         {
             old = _active;
             _active = next;
+            if (metadata is not null) Metadata = metadata;
             // New lookups can enter immediately while the retiring generation drains.
             while (old is { Users: > 0 }) Monitor.Wait(_sync);
         }

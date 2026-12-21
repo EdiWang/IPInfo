@@ -2,11 +2,8 @@ using IPInfo.Commands;
 using IPInfo.Configuration;
 using IPInfo.Endpoints;
 using IPInfo.Services;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using System.Reflection;
-using System.Threading.RateLimiting;
 
 if (CommandRequest.IsCommand(args))
     return await CommandClient.RunAsync(args);
@@ -14,67 +11,29 @@ if (CommandRequest.IsCommand(args))
 var version = typeof(Program).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
     ?.InformationalVersion ?? "unknown";
-Console.WriteLine($"IPInfo v{version}");
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.AddSimpleConsole(options =>
-{
-    options.SingleLine = true;
-    options.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
-});
+builder.Logging.ClearProviders();
+if (builder.Environment.IsDevelopment() && Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != "true")
+    builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+else
+    builder.Logging.AddJsonConsole();
+
+// Request URLs contain IP addresses. Use the explicit query log settings instead.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.Extensions.Diagnostics.HealthChecks", LogLevel.Critical);
 
 // ── IP Databases ─────────────────────────────────────────────────
 builder.Services.AddIpInfoServices();
 builder.Services.AddSingleton(sp => new CommandPipe(sp.GetRequiredService<IConfiguration>()["IPINFO_INSTANCE"]));
 builder.Services.AddSingleton<DatabaseCommands>();
 builder.Services.AddHostedService<CommandServer>();
-builder.Services.AddHealthChecks()
-    .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
-    .AddCheck<IpDatabaseHealthCheck>("ip-databases", tags: ["ready"]);
+builder.Services.AddOperations();
 
 // Resolve the peer once, even when hosting enables forwarded headers automatically.
 builder.Services.PostConfigure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.None);
-
-// ── Rate Limiting ────────────────────────────────────────────────
-builder.Services.AddRateLimiter();
-builder.Services.AddOptions<RateLimiterOptions>().Configure<IOptions<IpInfoOptions>>((options, settings) =>
-{
-    var limits = settings.Value.RateLimiting;
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        var retry = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay)
-            ? Math.Max(1, (int)Math.Ceiling(delay.TotalSeconds)) : 1;
-        context.HttpContext.Response.Headers.RetryAfter = retry.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        await Results.Problem(
-            type: "https://tools.ietf.org/html/rfc6585#section-4",
-            title: "Too Many Requests",
-            statusCode: StatusCodes.Status429TooManyRequests,
-            detail: "Rate limit exceeded. Please try again later.").ExecuteAsync(context.HttpContext);
-    };
-
-    // Global fixed-window limiter
-    options.AddFixedWindowLimiter("global", opt =>
-    {
-        opt.PermitLimit = limits.GlobalPerSecond;
-        opt.Window = TimeSpan.FromSeconds(1);
-        opt.QueueLimit = 0;
-    });
-
-    // Per-IP fixed-window limiter
-    options.AddPolicy("per-ip", context =>
-    {
-        var ip = context.Features.Get<ClientIpResolution>()?.Address.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = limits.PerIpPerSecond,
-            Window = TimeSpan.FromSeconds(1),
-            QueueLimit = 0
-        });
-    });
-});
 
 // ── Problem Details ──────────────────────────────────────────────
 builder.Services.AddProblemDetails();
@@ -95,16 +54,9 @@ if (settings.RateLimiting.Enabled)
     app.UseRateLimiter();
 }
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions
-{
-    Predicate = registration => registration.Tags.Contains("live")
-});
-
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = registration => registration.Tags.Contains("ready")
-});
-
+app.MapProbes();
+app.Logger.LogInformation("Starting IPInfo {Version}", version);
+app.Services.GetRequiredService<DatabaseStatus>().Read();
 app.MapIpInfoEndpoints();
 
 app.Run();
