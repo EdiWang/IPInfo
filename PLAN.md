@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B13 accepted. B14 release candidate review is in progress on `codex/ipinfo-3.0`.
+**Current work** — B0 through B13 accepted. B14 verification is complete and awaiting owner sign-off on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
@@ -463,17 +463,19 @@ For endpoint changes, run the application against suitable fixtures or authorize
 
 | GitHub Actions trigger | Intended behavior after workflow approval |
 |---|---|
-| Pull request | Restore, build, test and build the AMD64 Docker image without publishing |
-| Push to `master` | Validate and publish development `edge` and commit-specific `sha-…` tags |
-| Preview tag such as `v3.0.0-preview.1` | Publish the corresponding preview tag only |
-| Approved stable tag such as `v3.0.0` | Validate and publish `3.0.0`, `3.0`, `3` and `latest` for the release |
+| Push or pull request | Build, test and build the local AMD64 development image without publishing |
+| Manual release on `master` | After verification and environment approval, publish the project version and major tag |
+| Preview or stable tag | No automatic publication |
 | Manual validation | Optional real-data suite separate from ordinary CI |
 
-The baseline workflow publishes `latest` on pushes to `master`. Keep development isolated until replacement triggers have been reviewed. Release actions require separate owner authorization.
+The B13 workflow leaves `latest` unchanged. Its separately authorized
+promotion requires a verified 2.x rollback tag and release notes. The baseline
+workflow on `master` still publishes `latest` until the changes are merged.
+Release actions require separate owner authorization.
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B13 accepted. B14 authorized for final verification and release candidate review. Publication requires separate authorization.
+**Authorized scope** — B13 accepted. B14 review is complete. Owner sign-off and separate publication authorization remain outstanding.
 
 ### B0 evidence checklist
 
@@ -504,11 +506,48 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Accepted |
 | B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Accepted |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Accepted |
-| B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
+| B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Awaiting acceptance |
 
 ### Record for every batch
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+
+### B14 release candidate review
+
+- **Scope** — B13 implementation `24db688` accepted in `de9957e`.
+  Reconciled the trigger table with the accepted manual release workflow and
+  added the architecture overview to README. No runtime behavior changed.
+- **Regression** — Windows Debug and Release builds passed without warnings
+  or errors. Both test runs passed 386/386. Linux AMD64 Release passed 386/386
+  as UID 1654 in the .NET 10 SDK container. The SDK reported a workload
+  verification warning before restore, and the tests completed successfully.
+  The current NuGet sources reported no vulnerable application packages,
+  including transitive dependencies.
+- **Container checks** — The AMD64 image built from `src`; both Compose files
+  validated. The image ran as UID 1654. With downloads disabled and no files,
+  liveness, metadata, plain text, special lookup and OpenAPI returned 200,
+  while readiness and a public lookup returned 503. Read-only synthetic XDB
+  fixtures made readiness pass and returned the expected IPv4 and IPv6
+  single-provider detailed results.
+- **Release checks** — Project and OpenAPI versions both equal 3.0.0.
+  Compose defaults to `ediwang.azurecr.io/ipinfo:3`. The branch diff passed
+  whitespace checks. No tracked database or certificate files matched the
+  checked extensions, and a private-key marker search returned no matches.
+  Relative Markdown links resolved. CI has no push step. The manual
+  release workflow targets `master` and version/major tags only. GitHub
+  execution, environment protection, ACR access and publication remain untested.
+- **Limitations** — The accepted [B12 report](tests/Validation/REPORT.md)
+  supplies real-data, load and activation evidence. The long load was not
+  repeated for this documentation/version-only change. Windows-hosted bind
+  mounts exceeded the proposed startup target. Review ip2region data rights
+  and optional QQWry rights before enabling distribution or automated
+  retrieval. Confirm applicable DB-IP attribution and download terms.
+  These source conditions remain release decisions for the owner.
+- **Release and rollback** — No merge, push, tag, registry publication or
+  deployment was performed. Before any separately authorized `latest`
+  promotion, preserve and verify the 2.x rollback digest and tag. Keep the
+  managed data root intact when rolling back. See [RELEASE_NOTES.md](RELEASE_NOTES.md).
+  B14 owner sign-off remains pending.
 
 ### B13 implementation and verification
 
@@ -532,8 +571,8 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Limitations and rollback** — Dataset rights remain subject to the B0
   release conditions and the new data license reference. No image was
   published and no deployment was changed. Revert the B13 implementation
-  commit to restore the prior version and workflow. Record its reference upon
-  acceptance. B14 authorized.
+  commit to restore the prior version and workflow. Accepted implementation
+  `24db688`. B14 authorized.
 
 ### B12 implementation and verification
 

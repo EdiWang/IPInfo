@@ -21,6 +21,18 @@ See the [3.0 release notes](RELEASE_NOTES.md) for breaking changes and
 - Liveness and database readiness health checks
 - Docker-ready
 
+## Architecture
+
+The Minimal API validates and normalizes addresses before calling the lookup
+resolver. Providers read local MMDB, XDB or QQWry files. The resolver selects
+geographic fields and independent network data, then the offline localizer
+renders display names. Detailed responses retain the original source records.
+
+The database updater validates managed files before activating a new reader.
+Existing lookups finish on the previous reader. Fixed paths are opened at
+startup and require a restart after replacement. Health checks and the local
+CLI report the running service's database state.
+
 ## API Endpoints
 
 | Method | Path            | Description                          |
