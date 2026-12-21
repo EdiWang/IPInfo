@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B6 accepted. B7 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B8 has not started.
+**Current work** — B0 through B7 accepted. B8 version storage and live activation authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B7 only. Stop for owner acceptance before B8.
+**Authorized scope** — B8 only. Stop for owner acceptance before B9.
 
 ### B0 evidence checklist
 
@@ -497,8 +497,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Accepted |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Accepted |
 | B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Accepted |
-| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Awaiting acceptance |
-| B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Pending |
+| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Accepted |
+| B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | In progress |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Pending |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Pending |
@@ -518,7 +518,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Boundary for B8** — `UpdateTarget.Destination` is a single replaceable candidate under each managed directory at `incoming/candidate.mmdb` or `incoming/candidate.xdb`. Staging does not activate these files. Existing B2 readers still require fixed paths or valid currentFile metadata. B8 should replace this handoff with version publication, reader activation and recovery. Validators and failure counters are in memory. QQWry keeps the existing managed root file and reload path. The image no longer copies or runs update.sh. Obsolete script removal remains in B11.
 - **Automated verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 343/343 in Debug and Release. Fake HTTP tests cover year rollover, active month skipping, conditional and forced requests, invalid payloads and hashes, retries, cancellation, periodic checks, bounded concurrency, fixed paths and denial without network traffic.
 - **Manual verification** — Docker build from src and `docker compose config -q` passed. A non-root Linux container with external networking disabled used a loopback test server and generated fixtures. Four candidate files and one QQWry file were written. Liveness succeeded before the delayed QQWry response, then a public query changed from 503 to 200. The test URL query secret was absent from logs. With downloads disabled the server saw zero requests and the data directory stayed empty. Upstream metadata was inspected separately. No production update, deployment or data redistribution occurred. The release conditions below remain open.
-- **Rollback** — Revert the B7 implementation commit and rebuild the image to restore B6 scheduling. The old updater ignores the incoming directories. Record the implementation hash at acceptance.
+- **Rollback** — Revert accepted implementation `2c57a72` and rebuild the image to restore B6 scheduling. The old updater ignores the incoming directories.
 
 ### B6 implementation and verification
 
