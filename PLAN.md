@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B4 accepted. B5 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B6 has not started.
+**Current work** — B0 through B5 accepted. B6 HTTP contract and OpenAPI authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B5 only. Stop for owner acceptance before B6.
+**Authorized scope** — B6 only. Stop for owner acceptance before B7.
 
 ### B0 evidence checklist
 
@@ -495,8 +495,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B2 | City and ASN MMDB, both XDB families, and QQWry | Fixture reads, family support, invalid files, placeholders and safe disposal tested | Accepted |
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Accepted |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Accepted |
-| B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Awaiting acceptance |
-| B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Pending |
+| B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Accepted |
+| B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | In progress |
 | B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Pending |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Pending |
@@ -518,7 +518,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Data** — [Bundled notices and pinned inputs](src/Localization/Data/NOTICE.txt) cover Unicode CLDR 48 (Unicode License v3) and the June 2023 administrative snapshot from Administrative-divisions-of-China (WTFPL v2). The index includes seven continents, 249 countries and territories, 34 CN subdivisions including four municipalities, and 333 prefecture-level entries. Data updates require an application release. No GeoNames dump or IP records are bundled.
 - **Measured coverage** — For [ip2region revision cbedc516](https://github.com/lionsoul2014/ip2region/tree/cbedc5162f6f6731ce94ce9b11af3205f5ccbe0d/data), enumerate distinct CN region/city pairs separately in each XDB, excluding empty and zero fields. A Linux offline check matched 337/384 IPv4 and 250/343 IPv6 pairs by parent and alias and verified all three rendering modes for matches. These counts measure dictionary coverage only. County-level entries, historical names and inconsistent hierarchies may remain untranslated. Use provider translations and per-field fallback outside the index.
 - **Verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 273/273 in both Debug and Release. `LocalizationTests.cs` exercises language weights, aliases, invalid options, missing names, municipality display, identical names in different regions, provenance, single-provider selection and conflict isolation. Docker build from src and .NET publish included the notices. The offline image check ran as UID 1654.
-- **Rollback** — Revert the B5 implementation commit to restore the B4 alias set. No operator data or deployment changed. Record the implementation hash at acceptance.
+- **Rollback** — Revert accepted implementation `c6ed22d` to restore the B4 alias set. No operator data or deployment changed.
 
 ### B4 implementation and verification
 
