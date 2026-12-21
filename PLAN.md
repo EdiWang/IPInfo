@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B5 accepted. B6 implemented and tested on `codex/ipinfo-3.0`, awaiting owner acceptance. B7 has not started.
+**Current work** — B0 through B6 accepted. B7 native acquisition and scheduling authorized on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Existing binaries, documentation, workflows and deployment settings still describe 2.x.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B6 only. Stop for owner acceptance before B7.
+**Authorized scope** — B7 only. Stop for owner acceptance before B8.
 
 ### B0 evidence checklist
 
@@ -496,8 +496,8 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B3 | IP parsing, normalization, classification and caller identification | Both families, mapped addresses, special ranges, exceptions and proxy chains covered | Accepted |
 | B4 | Geographic and network resolution | Priority overrides, both modes, hierarchy conflict, coordinate invalidation, ASN-only explicit lookup and provenance tested | Accepted |
 | B5 | Offline localization | Dictionary rights and coverage recorded. Language negotiation, original mode, fallbacks and stable identity tested | Accepted |
-| B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Awaiting acceptance |
-| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | Pending |
+| B6 | 3.0 routes, DTOs, diagnostics, errors and OpenAPI | Assert all 16 fields, nulls, four detailed additions, option combinations, response headers and plain text | Accepted |
+| B7 | Native acquisition and scheduling | Fake HTTP tests for monthly fallback, conditional requests, gzip, checksum, retries, concurrency and zero-network mode | In progress |
 | B8 | Version storage, metadata, activation, rollback and retirement of polling | Concurrent swaps, damaged file, interrupted publish, lost metadata, previous-version recovery and restart-only manual replacement tested | Pending |
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Pending |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Pending |
@@ -517,7 +517,7 @@ Maintain a concise technical record for each batch. Keep current facts and outst
 - **Verification** — `dotnet build src/IPInfo.csproj` passed with zero warnings and errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 304/304 in Debug and Release. Endpoint tests cover both address families, all three lookup routes, exact fields, original records, language headers, partial availability, healthy misses, explicit ASN-only success without geography, malformed options, cold start, plain text and errors.
 - **Manual checks** — Docker build from src succeeded. An offline Linux container loaded five generated read-only fixtures. Verified self, IPv4, IPv6, plain text, original QQWry, ASN-only, English and Chinese, special addresses, invalid language (400), unsupported family (422), metadata and both health endpoints. Independent OpenAPI validators checked the served 3.1 document, both examples and ten actual JSON responses. Validation tools and fixtures are external to the application.
 - **Remaining work** — Keep the embedded `src/Endpoints/openapi.json` synchronized with route changes. The current metadata endpoint returns 503 with no location file, and health still uses the all-files readiness check and plain text. B10 owns their final schemas, rate-limit policies and logging. B13 owns the release version. No B7 updater work, deployment or publication occurred.
-- **Rollback** — Revert the B6 implementation commit to restore the B5 array response. Record the implementation hash at acceptance.
+- **Rollback** — Revert accepted implementation `7c9ea50` to restore the B5 array response.
 
 ### B5 implementation and verification
 
