@@ -1,271 +1,165 @@
 # IPInfo
 
-A lightweight ASP.NET Core minimal API that resolves IPv4 geolocation information using one or more local IP databases.
+IPInfo is a self-hosted ASP.NET Core Minimal API for offline IPv4 and IPv6
+geolocation. It combines DB-IP City Lite, DB-IP ASN Lite and ip2region records.
+Optional QQWry support covers IPv4. Lookups return a single location with
+independent ISP, ASN and organization fields.
 
-## Features
+## Quick start with Docker
 
-- Detect the caller's IPv4 or IPv6 address
-- Look up geolocation (country, area, ISP) for the caller's own IPv4 address or any specific IPv4 address
-- Supports configurable database providers, including QQWry and MaxMind GeoLite2 City
-- Supports reverse proxy environments via `X-Forwarded-For` header
-- Built-in rate limiting (per-IP and global)
-- Returns structured JSON responses with [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) Problem Details on errors
-- Hot-reloads configured database files automatically when they change on disk
-- Liveness and database readiness health checks
-- Docker-ready
+Use Docker Compose on a Linux AMD64 host. The default image is
+`ediwang.azurecr.io/ipinfo:3`, which requires ACR pull access. Once the image
+is available, log in with an authorized account.
 
-## API Endpoints
-
-| Method | Path            | Description                          |
-|--------|-----------------|--------------------------------------|
-| GET    | `/`             | Detect the caller's IP and look up IPv4 geolocation |
-| GET    | `/ip`           | Detect the caller's IP and look up IPv4 geolocation |
-| GET    | `/ip/{ipV4}`    | Look up a specific IPv4 address      |
-| GET    | `/db-info`      | Return public database file metadata |
-| GET    | `/health/live`  | Process liveness check               |
-| GET    | `/health/ready` | Database readiness check             |
-
-### Example Response
-
-```json
-{
-  "queryIp": "8.8.8.8",
-  "clientIpV4": "8.8.8.8",
-  "clientIpV6": null,
-  "country": ["美国", "United States"],
-  "area": ["", "California Mountain View"],
-  "isp": ["Google LLC", ""]
-}
+```sh
+docker login ediwang.azurecr.io
+docker compose pull
 ```
 
-The `country`, `area`, and `isp` arrays contain one value per configured
-database provider, in configured order. The response intentionally does not
-include provider names or data-source labels.
+To build locally instead, run these commands from the repository root.
 
-When the caller is detected as IPv6-only, the API returns the IPv6 address with
-empty location fields because `qqwry.dat` is an IPv4 database:
-
-```json
-{
-  "queryIp": "2001:db8::8",
-  "clientIpV4": null,
-  "clientIpV6": "2001:db8::8",
-  "country": [""],
-  "area": [""],
-  "isp": [""]
-}
+```sh
+docker build --platform linux/amd64 -f src/Dockerfile -t ipinfo:local src
+export IPINFO_IMAGE=ipinfo:local
 ```
 
-### `/db-info` Response
+Prepare a writable directory for the container user. This example creates a
+new directory on Linux with the default Docker UID mapping.
 
-```json
-{
-  "databases": [
-    {
-      "fileName": "qqwry.dat",
-      "sizeMb": 10.42,
-      "lastUpdatedUtc": "2025-01-01T00:00:00Z",
-      "available": true
-    },
-    {
-      "fileName": "GeoLite2-City.mmdb",
-      "sizeMb": 64.12,
-      "lastUpdatedUtc": "2025-01-01T00:00:00Z",
-      "available": true
-    }
-  ]
-}
+```sh
+export IPINFO_DATA_DIR=/opt/docker/ip-info/data
+sudo install -d -o 1654 -g 1654 -m 0750 "$IPINFO_DATA_DIR"
+docker compose config -q
+docker compose up -d --wait --wait-timeout 360
+curl -fsS http://localhost:8000/health/ready
+curl -fsS http://localhost:8000/db-info
 ```
 
-`/db-info` is public but does not expose the full configured database path. If
-all configured databases are unavailable, it returns `HTTP 503`.
+For an existing directory, check its permissions before starting. The API
+downloads managed files on startup and periodically. Readiness can pass while
+other files are still downloading. Check `status` for each file's state.
+Use `docker compose logs --tail 100 ipinfo` to investigate startup failures.
+`docker compose down` keeps the host data directory.
 
-### Error Response (RFC 7807)
+Copy [.env.example](.env.example) to `.env` for optional image, port,
+directory and update settings. [compose.example.yaml](compose.example.yaml)
+shows the full configuration, including read-only fixed files and proxy
+settings. Use a local copy with `docker compose -f compose.local.yaml`.
 
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc7807",
-  "title": "Bad Request",
-  "status": 400,
-  "detail": "'999.999.999.999' is not a valid IPv4 address."
-}
+## API
+
+| Route | Behavior |
+|---|---|
+| `GET /`, `GET /ip` | Look up the caller |
+| `GET /ip/{ip}` | Look up an IPv4 or IPv6 address |
+| `GET /ip/plain` | Return the normalized caller address as text |
+| `GET /db-info` | Return public database status and attribution |
+| `GET /health/live` | Check process liveness |
+| `GET /health/ready` | Check usable location coverage and configured requirements |
+| `GET /openapi/v3.json` | Download the OpenAPI 3.1 document |
+
+```sh
+curl 'http://localhost:8000/ip/8.8.8.8'
+curl 'http://localhost:8000/ip/223.5.5.5?provider=ip2region&lang=en&details=true'
+curl -H 'Accept-Language: zh-CN' 'http://localhost:8000/ip/2606:4700:4700::1111'
 ```
 
-## Rate Limiting
+Lookup options are `provider`, `lang` and `details`. A provider restricts
+the lookup to one enabled source. IDs are `dbip-city-lite`, `dbip-asn-lite`,
+`ip2region` and `qqwry`. Languages are `en`, `zh-CN` and `original`.
+An explicit language takes precedence over `Accept-Language` and the default.
 
-| Limit         | Default |
-|---------------|---------|
-| Per-IP/second | 5       |
-| Global/second | 10      |
+Standard responses contain 16 fields, including nulls. `found` indicates
+geographic identity. An ASN-only result may have network data with
+`found=false`. With `details=true`, the response also includes `language`,
+`fieldLanguages`, `fieldSources` and original `sources` records. Coordinates
+are approximate. See the OpenAPI document for the full schema.
 
-When exceeded, the API returns `HTTP 429 Too Many Requests`.
+Invalid addresses or options return 400. Unsupported address families return
+422. Unavailable compatible providers can return 503. Special addresses return
+their classification without opening a database. Rate limits return 429 with
+`Retry-After`.
 
-Per-IP limiting uses the same client IP resolution as lookup logging:
+## Configuration and operations
 
-1. The leftmost `X-Forwarded-For` IP address, when present and valid.
-2. The remote connection IP.
+Use .NET configuration keys in JSON or replace `:` with `__` in environment
+variables. See [the full Compose example](compose.example.yaml) for all keys.
 
-IPv4-mapped IPv6 addresses are normalized to IPv4.
+| Setting | Default | Purpose |
+|---|---|---|
+| `IpDatabases:DataDirectory` | `/data` | Managed file root |
+| `IpDatabases:Providers:<name>:Enabled` | On except `Qqwry` | Enable a provider |
+| `DatabaseUpdate:Enabled` | `true` | Permit downloads, including manual updates |
+| `DatabaseUpdate:Automatic` | `true` | Check at startup and periodically |
+| `DatabaseUpdate:DefaultIntervalHours` | `24` | Check interval |
+| `Resolution:Mode` | `Merge` | Geographic merge or `Fallback` |
+| `Localization:DefaultLanguage` | `en` | Default display language |
+| `ForwardedHeaders:Mode` | `Trusted` | Proxy trust policy |
+| `RateLimiting:PerIpPerSecond` | `10` | Per-client limit |
+| `RateLimiting:GlobalPerSecond` | `100` | Global limit |
 
-## Configuration
+Provider names are `DbIpCityLite`, `DbIpAsnLite`, `Ip2Region` and `Qqwry`.
+At least one location provider must be enabled. Configure `Path` for a fixed
+MMDB or QQWry file and `IPv4Path` / `IPv6Path` for fixed XDB files. Fixed
+files can be mounted read-only. Restart after replacing them.
 
-| Key | Default | Description |
-|-----|---------|-------------|
-| `DBPath` | `/data/qqwry.dat` | Legacy path to the local QQWry database file, used when `IpDatabases:Providers` is not configured |
-| `IpDatabases:Providers:{n}:Type` | | Database provider type: `Qqwry` or `MaxMindGeoLite2City` |
-| `IpDatabases:Providers:{n}:Path` | | Local database file path for the provider |
-| `IpDatabases:Providers:{n}:Locale` | `zh-CN` | Preferred MaxMind localized name locale |
-| `RateLimiting:PerIpPerSecond` | `5` | Per-client IP requests per second |
-| `RateLimiting:GlobalPerSecond` | `10` | Global requests per second |
-| `IpDb:ReloadIntervalSeconds` | `60` | Database reload polling interval |
-| `IpDb:AutoUpdate` | `false` | Run the bundled database updater on startup and daily (enabled by Compose) |
+For offline operation, set `DatabaseUpdate__Enabled=false` and supply
+authorized local files or an existing managed directory. The updater keeps
+current and previous validated versions. Give each data root one writer and
+back up the entire directory. Windows-hosted bind mounts under Docker Desktop
+can delay startup significantly. See the [validation report](tests/Validation/REPORT.md).
 
-`IpDb:ReloadIntervalSeconds` must be positive. Invalid values fall back to the
-default interval and are logged as warnings.
+Configure `ForwardedHeaders:KnownProxies` or `KnownNetworks` for trusted
+proxy peers. The default ignores forwarded claims from untrusted peers.
+IPv6 rate limiting groups clients by /64 by default. Query logging is opt-in.
+Use `/health/ready` for traffic checks. A degraded response passes when a
+location file works and configured requirements are met.
 
-Example multi-provider configuration:
+The local CLI talks to the running service as the same OS user.
 
-```json
-{
-  "IpDatabases": {
-    "Providers": [
-      {
-        "Type": "Qqwry",
-        "Path": "/data/qqwry.dat"
-      },
-      {
-        "Type": "MaxMindGeoLite2City",
-        "Path": "/data/GeoLite2-City.mmdb",
-        "Locale": "zh-CN"
-      }
-    ]
-  }
-}
+```sh
+docker compose exec ipinfo dotnet IPInfo.dll status
+docker compose exec ipinfo dotnet IPInfo.dll update
+docker compose exec ipinfo dotnet IPInfo.dll update --provider ip2region --force
 ```
 
-## Health Checks
+Commands return JSON. Exit codes are 0 for success, 1 for update failure or
+denial, 2 for invalid arguments, 3 for unavailable IPC and 130 for cancellation.
+`--force` respects download permissions and validation.
 
-`/health/live` reports whether the process can answer requests. It does not
-require the database.
+## Local development
 
-`/health/ready` requires all configured database providers to be loaded and is
-used by Docker Compose and the VM deployment script.
-
-## Getting Started
-
-### Prerequisites
-
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- A copy of `qqwry.dat` (available from [metowolf/qqwry.dat](https://github.com/metowolf/qqwry.dat))
-- Optional: a MaxMind GeoLite2 City `.mmdb` file and MaxMind license key for automated updates
-
-### Run Locally
-
-```bash
-# Clone the repository
-git clone https://github.com/ediwang/IPInfo.git
-cd IPInfo
-
-# Point DBPath at a local qqwry.dat file
-DBPath=/path/to/qqwry.dat dotnet run --project src/IPInfo.csproj
-```
-
-On PowerShell:
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download). Set a writable
+data directory before running outside the container.
 
 ```powershell
-$env:DBPath = "E:\path\to\qqwry.dat"
+$env:IpDatabases__DataDirectory = Join-Path $PWD "data"
 dotnet run --project src\IPInfo.csproj
 ```
 
-Then verify:
-
-```bash
-curl http://localhost:5163/ip/8.8.8.8
-curl http://localhost:5163/db-info
-curl http://localhost:5163/health/live
-curl http://localhost:5163/health/ready
-```
-
-### Run with Docker
-
-```bash
-docker run -d -p 8080:8080 -v /path/to/qqwry.dat:/data/qqwry.dat:ro ediwang/ipinfo
-```
-
-### Run with Docker Compose
-
-`compose.yaml` runs one container. The API starts the bundled updater when it
-starts and again each day at 03:00 in the host's local timezone. Database files
-are kept in `/opt/docker/ip-info/data` (or `IPINFO_DATA_DIR`) and mounted at
-`/data`. The API container runs as a non-root user, so prepare a writable data
-directory before using Compose directly:
-
-```bash
-sudo install -d -o 1654 -g 1654 /opt/docker/ip-info/data
-```
-
-```bash
-docker compose up -d
-docker compose ps
-curl http://localhost:8000/health/ready
-```
-
-`compose.yaml` enables QQWry and MaxMind GeoLite2 City. Set
-`MAXMIND_LICENSE_KEY` in the shell or environment file before running compose so
-the updater can download `GeoLite2-City.mmdb`. `QQWRY_URL` and
-`GEOLITE2_CITY_URL` can override the download sources when passed to the
-container. The updater keeps the old database if a download fails and replaces
-changed files atomically. The API hot-reloads the new files without restarting.
-
-| Updater setting | Default | Purpose |
-|----------------|---------|---------|
-| `DATABASES` | `qqwry,geolite2-city` | Databases to update, in order |
-| `SCHEDULE_TIME` | `03:00` | Daily update time in the host's local timezone |
-| `QQWRY_URL` | Latest QQWry release | Optional QQWry download URL |
-| `MAXMIND_LICENSE_KEY` | Empty | Required for GeoLite2 City unless a URL is supplied |
-| `GEOLITE2_CITY_URL` | MaxMind URL from the license key | Optional GeoLite2 City tar.gz URL |
-
-### Deploy to a VM
-
-`deploy-vm.sh` copies `compose.yaml` into the deploy directory, pulls the API
-image, moves existing database files into its dedicated `data` subdirectory,
-sets the directory's ownership for the non-root API user, starts the container,
-and waits for `/health/ready`. The API performs the initial update.
-Use this script when upgrading an installation whose database files are directly
-under `/opt/docker/ip-info`.
-
-```bash
-./deploy-vm.sh
-```
-
-Override the deploy directory when needed:
-
-```bash
-DEPLOY_DIR=/opt/docker/ip-info ./deploy-vm.sh
-```
-
-## Testing
+The HTTP launch profile uses `http://localhost:5163`.
 
 ```powershell
 dotnet build src\IPInfo.csproj
-dotnet test src\IPInfo.slnx
+dotnet test tests\IPInfo.Tests\IPInfo.Tests.csproj
 ```
 
-Tests use generated QQWry fixtures and do not require a real database file.
+Tests use generated fixtures. The [optional validation lab](tests/Validation/REPORT.md)
+requires authorized local snapshots and Docker.
 
-## Operations Notes
+## Architecture
 
-- Missing, unreadable, or invalid database files return `HTTP 503` for normal
-  API requests when no configured provider is available.
-- If a previously loaded database briefly disappears during hot reload polling,
-  the API keeps serving from the in-memory database for a few consecutive checks
-  before marking the database unavailable.
-- In Docker Compose deployments, the API user owns the writable data directory.
-- `/health/live` stays available when the database is missing.
-- `/health/ready` returns unhealthy when any configured database is missing.
-- Lookup logs include client IP, query IP, location fields, and user agent.
-- Do not commit real database files, deployment data, or registry credentials.
+The API normalizes addresses, then resolves records from local MMDB, XDB or
+QQWry readers. The resolver combines compatible geography and independent
+network fields. The offline localizer renders names. Managed updates validate
+new files before switching readers and allow existing lookups to finish.
 
-## License
+## Licenses and releases
 
-This project is licensed under the terms of the [LICENSE](LICENSE) file.
+The application is [MIT licensed](LICENSE). Database terms and attribution are
+listed in [DATA-LICENSES.md](DATA-LICENSES.md). Web pages using DB-IP results
+must credit and link to [DB-IP](https://db-ip.com/).
+
+CI builds and tests without publishing. Official publication is a manual
+workflow on `master`. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for breaking
+changes, release configuration and rollback.

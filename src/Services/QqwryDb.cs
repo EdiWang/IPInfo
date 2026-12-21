@@ -41,6 +41,22 @@ public sealed class QqwryDb
         }
     }
 
+    // Download validation is stricter than a single tolerant lookup. Check
+    // every index entry before replacing an existing database.
+    internal void ValidateIndex()
+    {
+        if (_indexStart < HeaderLength) throw new InvalidDataException("Invalid QQWry index start.");
+        uint previous = 0;
+        for (var entry = _indexStart; entry <= _indexEnd; entry += IndexRecordLength)
+        {
+            if (!TryReadUInt32LE(entry, out var start) || entry != _indexStart && start <= previous ||
+                !TryReadUInt24LE(entry + 4, out var offset) || offset < HeaderLength ||
+                !HasBytes(offset, 5) || !TryReadUInt32LE(offset, out var end) || end < start)
+                throw new InvalidDataException("Invalid QQWry index entry.");
+            previous = start;
+        }
+    }
+
     public IpLocation Query(IPAddress ip)
     {
         if (ip.AddressFamily != AddressFamily.InterNetwork)

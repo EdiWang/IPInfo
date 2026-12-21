@@ -1,0 +1,623 @@
+continent	AF	Africa	非洲
+continent	NA	North America	北美洲
+continent	SA	South America	南美洲
+continent	AS	Asia	亚洲
+continent	EU	Europe	欧洲
+continent	OC	Oceania	大洋洲
+continent	AN	Antarctica	南极洲
+country	AD	Andorra	安道尔
+country	AE	United Arab Emirates	阿拉伯联合酋长国
+country	AF	Afghanistan	阿富汗
+country	AG	Antigua & Barbuda	安提瓜和巴布达
+country	AI	Anguilla	安圭拉
+country	AL	Albania	阿尔巴尼亚
+country	AM	Armenia	亚美尼亚
+country	AO	Angola	安哥拉
+country	AQ	Antarctica	南极洲
+country	AR	Argentina	阿根廷
+country	AS	American Samoa	美属萨摩亚
+country	AT	Austria	奥地利
+country	AU	Australia	澳大利亚
+country	AW	Aruba	阿鲁巴
+country	AX	Åland Islands	奥兰群岛
+country	AZ	Azerbaijan	阿塞拜疆
+country	BA	Bosnia & Herzegovina	波斯尼亚和黑塞哥维那
+country	BB	Barbados	巴巴多斯
+country	BD	Bangladesh	孟加拉国
+country	BE	Belgium	比利时
+country	BF	Burkina Faso	布基纳法索
+country	BG	Bulgaria	保加利亚
+country	BH	Bahrain	巴林
+country	BI	Burundi	布隆迪
+country	BJ	Benin	贝宁
+country	BL	St. Barthélemy	圣巴泰勒米
+country	BM	Bermuda	百慕大
+country	BN	Brunei	文莱
+country	BO	Bolivia	玻利维亚
+country	BQ	Caribbean Netherlands	荷属加勒比区
+country	BR	Brazil	巴西
+country	BS	Bahamas	巴哈马
+country	BT	Bhutan	不丹
+country	BV	Bouvet Island	布韦岛
+country	BW	Botswana	博茨瓦纳
+country	BY	Belarus	白俄罗斯
+country	BZ	Belize	伯利兹
+country	CA	Canada	加拿大
+country	CC	Cocos (Keeling) Islands	科科斯（基林）群岛
+country	CD	Congo - Kinshasa	刚果（金）
+country	CF	Central African Republic	中非共和国
+country	CG	Congo - Brazzaville	刚果（布）
+country	CH	Switzerland	瑞士
+country	CI	Côte d’Ivoire	科特迪瓦
+country	CK	Cook Islands	库克群岛
+country	CL	Chile	智利
+country	CM	Cameroon	喀麦隆
+country	CN	China	中国	People's Republic of China	中华人民共和国	中国大陆	Mainland China
+country	CO	Colombia	哥伦比亚
+country	CR	Costa Rica	哥斯达黎加
+country	CU	Cuba	古巴
+country	CV	Cape Verde	佛得角
+country	CW	Curaçao	库拉索
+country	CX	Christmas Island	圣诞岛
+country	CY	Cyprus	塞浦路斯
+country	CZ	Czechia	捷克
+country	DE	Germany	德国
+country	DJ	Djibouti	吉布提
+country	DK	Denmark	丹麦
+country	DM	Dominica	多米尼克
+country	DO	Dominican Republic	多米尼加共和国
+country	DZ	Algeria	阿尔及利亚
+country	EC	Ecuador	厄瓜多尔
+country	EE	Estonia	爱沙尼亚
+country	EG	Egypt	埃及
+country	EH	Western Sahara	西撒哈拉
+country	ER	Eritrea	厄立特里亚
+country	ES	Spain	西班牙
+country	ET	Ethiopia	埃塞俄比亚
+country	FI	Finland	芬兰
+country	FJ	Fiji	斐济
+country	FK	Falkland Islands	福克兰群岛
+country	FM	Micronesia	密克罗尼西亚
+country	FO	Faroe Islands	法罗群岛
+country	FR	France	法国
+country	GA	Gabon	加蓬
+country	GB	United Kingdom	英国	UK	Great Britain
+country	GD	Grenada	格林纳达
+country	GE	Georgia	格鲁吉亚
+country	GF	French Guiana	法属圭亚那
+country	GG	Guernsey	根西岛
+country	GH	Ghana	加纳
+country	GI	Gibraltar	直布罗陀
+country	GL	Greenland	格陵兰
+country	GM	Gambia	冈比亚
+country	GN	Guinea	几内亚
+country	GP	Guadeloupe	瓜德罗普
+country	GQ	Equatorial Guinea	赤道几内亚
+country	GR	Greece	希腊
+country	GS	South Georgia & South Sandwich Islands	南乔治亚和南桑威奇群岛
+country	GT	Guatemala	危地马拉
+country	GU	Guam	关岛
+country	GW	Guinea-Bissau	几内亚比绍
+country	GY	Guyana	圭亚那
+country	HK	Hong Kong	香港	Hong Kong SAR China	中国香港特别行政区	香港特别行政区
+country	HM	Heard & McDonald Islands	赫德岛和麦克唐纳群岛
+country	HN	Honduras	洪都拉斯
+country	HR	Croatia	克罗地亚
+country	HT	Haiti	海地
+country	HU	Hungary	匈牙利
+country	ID	Indonesia	印度尼西亚
+country	IE	Ireland	爱尔兰
+country	IL	Israel	以色列
+country	IM	Isle of Man	马恩岛
+country	IN	India	印度
+country	IO	British Indian Ocean Territory	英属印度洋领地
+country	IQ	Iraq	伊拉克
+country	IR	Iran	伊朗
+country	IS	Iceland	冰岛
+country	IT	Italy	意大利
+country	JE	Jersey	泽西岛
+country	JM	Jamaica	牙买加
+country	JO	Jordan	约旦
+country	JP	Japan	日本
+country	KE	Kenya	肯尼亚
+country	KG	Kyrgyzstan	吉尔吉斯斯坦
+country	KH	Cambodia	柬埔寨
+country	KI	Kiribati	基里巴斯
+country	KM	Comoros	科摩罗
+country	KN	St. Kitts & Nevis	圣基茨和尼维斯
+country	KP	North Korea	朝鲜
+country	KR	South Korea	韩国	Republic of Korea
+country	KW	Kuwait	科威特
+country	KY	Cayman Islands	开曼群岛
+country	KZ	Kazakhstan	哈萨克斯坦
+country	LA	Laos	老挝
+country	LB	Lebanon	黎巴嫩
+country	LC	St. Lucia	圣卢西亚
+country	LI	Liechtenstein	列支敦士登
+country	LK	Sri Lanka	斯里兰卡
+country	LR	Liberia	利比里亚
+country	LS	Lesotho	莱索托
+country	LT	Lithuania	立陶宛
+country	LU	Luxembourg	卢森堡
+country	LV	Latvia	拉脱维亚
+country	LY	Libya	利比亚
+country	MA	Morocco	摩洛哥
+country	MC	Monaco	摩纳哥
+country	MD	Moldova	摩尔多瓦
+country	ME	Montenegro	黑山
+country	MF	St. Martin	法属圣马丁
+country	MG	Madagascar	马达加斯加
+country	MH	Marshall Islands	马绍尔群岛
+country	MK	North Macedonia	北马其顿
+country	ML	Mali	马里
+country	MM	Myanmar (Burma)	缅甸
+country	MN	Mongolia	蒙古
+country	MO	Macao	澳门	Macao SAR China	中国澳门特别行政区	Macau	澳门特别行政区
+country	MP	Northern Mariana Islands	北马里亚纳群岛
+country	MQ	Martinique	马提尼克
+country	MR	Mauritania	毛里塔尼亚
+country	MS	Montserrat	蒙特塞拉特
+country	MT	Malta	马耳他
+country	MU	Mauritius	毛里求斯
+country	MV	Maldives	马尔代夫
+country	MW	Malawi	马拉维
+country	MX	Mexico	墨西哥
+country	MY	Malaysia	马来西亚
+country	MZ	Mozambique	莫桑比克
+country	NA	Namibia	纳米比亚
+country	NC	New Caledonia	新喀里多尼亚
+country	NE	Niger	尼日尔
+country	NF	Norfolk Island	诺福克岛
+country	NG	Nigeria	尼日利亚
+country	NI	Nicaragua	尼加拉瓜
+country	NL	Netherlands	荷兰
+country	NO	Norway	挪威
+country	NP	Nepal	尼泊尔
+country	NR	Nauru	瑙鲁
+country	NU	Niue	纽埃
+country	NZ	New Zealand	新西兰
+country	OM	Oman	阿曼
+country	PA	Panama	巴拿马
+country	PE	Peru	秘鲁
+country	PF	French Polynesia	法属波利尼西亚
+country	PG	Papua New Guinea	巴布亚新几内亚
+country	PH	Philippines	菲律宾
+country	PK	Pakistan	巴基斯坦
+country	PL	Poland	波兰
+country	PM	St. Pierre & Miquelon	圣皮埃尔和密克隆群岛
+country	PN	Pitcairn Islands	皮特凯恩群岛
+country	PR	Puerto Rico	波多黎各
+country	PS	Palestinian Territories	巴勒斯坦领土
+country	PT	Portugal	葡萄牙
+country	PW	Palau	帕劳
+country	PY	Paraguay	巴拉圭
+country	QA	Qatar	卡塔尔
+country	RE	Réunion	留尼汪
+country	RO	Romania	罗马尼亚
+country	RS	Serbia	塞尔维亚
+country	RU	Russia	俄罗斯	Russian Federation
+country	RW	Rwanda	卢旺达
+country	SA	Saudi Arabia	沙特阿拉伯
+country	SB	Solomon Islands	所罗门群岛
+country	SC	Seychelles	塞舌尔
+country	SD	Sudan	苏丹
+country	SE	Sweden	瑞典
+country	SG	Singapore	新加坡
+country	SH	St. Helena	圣赫勒拿
+country	SI	Slovenia	斯洛文尼亚
+country	SJ	Svalbard & Jan Mayen	斯瓦尔巴和扬马延
+country	SK	Slovakia	斯洛伐克
+country	SL	Sierra Leone	塞拉利昂
+country	SM	San Marino	圣马力诺
+country	SN	Senegal	塞内加尔
+country	SO	Somalia	索马里
+country	SR	Suriname	苏里南
+country	SS	South Sudan	南苏丹
+country	ST	São Tomé & Príncipe	圣多美和普林西比
+country	SV	El Salvador	萨尔瓦多
+country	SX	Sint Maarten	荷属圣马丁
+country	SY	Syria	叙利亚
+country	SZ	Eswatini	斯威士兰
+country	TC	Turks & Caicos Islands	特克斯和凯科斯群岛
+country	TD	Chad	乍得
+country	TF	French Southern Territories	法属南部领地
+country	TG	Togo	多哥
+country	TH	Thailand	泰国
+country	TJ	Tajikistan	塔吉克斯坦
+country	TK	Tokelau	托克劳
+country	TL	Timor-Leste	东帝汶
+country	TM	Turkmenistan	土库曼斯坦
+country	TN	Tunisia	突尼斯
+country	TO	Tonga	汤加
+country	TR	Türkiye	土耳其	Turkey
+country	TT	Trinidad & Tobago	特立尼达和多巴哥
+country	TV	Tuvalu	图瓦卢
+country	TW	Taiwan	台湾
+country	TZ	Tanzania	坦桑尼亚
+country	UA	Ukraine	乌克兰
+country	UG	Uganda	乌干达
+country	UM	U.S. Outlying Islands	美国本土外小岛屿
+country	US	United States	美国	USA	United States of America	美利坚合众国
+country	UY	Uruguay	乌拉圭
+country	UZ	Uzbekistan	乌兹别克斯坦
+country	VA	Vatican City	梵蒂冈
+country	VC	St. Vincent & Grenadines	圣文森特和格林纳丁斯
+country	VE	Venezuela	委内瑞拉
+country	VG	British Virgin Islands	英属维尔京群岛
+country	VI	U.S. Virgin Islands	美属维尔京群岛
+country	VN	Vietnam	越南
+country	VU	Vanuatu	瓦努阿图
+country	WF	Wallis & Futuna	瓦利斯和富图纳
+country	WS	Samoa	萨摩亚
+country	YE	Yemen	也门
+country	YT	Mayotte	马约特
+country	ZA	South Africa	南非
+country	ZM	Zambia	赞比亚
+country	ZW	Zimbabwe	津巴布韦
+municipality	CN-BJ	Beijing	北京市	北京
+municipality	CN-TJ	Tianjin	天津市	天津
+region	CN-HE	Hebei	河北省	河北	Hebei Province	Hebei Sheng
+city	CN-HE	Shijiazhuang	石家庄市	石家庄
+city	CN-HE	Tangshan	唐山市	唐山
+city	CN-HE	Qinhuangdao	秦皇岛市	秦皇岛
+city	CN-HE	Handan	邯郸市	邯郸
+city	CN-HE	Xingtai	邢台市	邢台
+city	CN-HE	Baoding	保定市	保定
+city	CN-HE	Zhangjiakou	张家口市	张家口
+city	CN-HE	Chengde	承德市	承德
+city	CN-HE	Cangzhou	沧州市	沧州
+city	CN-HE	Langfang	廊坊市	廊坊
+city	CN-HE	Hengshui	衡水市	衡水
+region	CN-SX	Shanxi	山西省	山西	Shanxi Province	Shanxi Sheng
+city	CN-SX	Taiyuan	太原市	太原
+city	CN-SX	Datong	大同市	大同
+city	CN-SX	Yangquan	阳泉市	阳泉
+city	CN-SX	Changzhi	长治市	长治
+city	CN-SX	Jincheng	晋城市	晋城
+city	CN-SX	Shuozhou	朔州市	朔州
+city	CN-SX	Jinzhong	晋中市	晋中
+city	CN-SX	Yuncheng	运城市	运城
+city	CN-SX	Xinzhou	忻州市	忻州
+city	CN-SX	Linfen	临汾市	临汾
+city	CN-SX	Lüliang	吕梁市	吕梁	Lvliang	Luliang
+region	CN-NM	Inner Mongolia	内蒙古自治区	内蒙古	Nei Mongol	Neimenggu	Inner Mongolia Autonomous Region
+city	CN-NM	Hohhot	呼和浩特市	呼和浩特	Huhehaote
+city	CN-NM	Baotou	包头市	包头
+city	CN-NM	Wuhai	乌海市	乌海
+city	CN-NM	Chifeng	赤峰市	赤峰
+city	CN-NM	Tongliao	通辽市	通辽
+city	CN-NM	Ordos	鄂尔多斯市	鄂尔多斯	Erdos
+city	CN-NM	Hulunbuir	呼伦贝尔市	呼伦贝尔
+city	CN-NM	Bayannur	巴彦淖尔市	巴彦淖尔
+city	CN-NM	Ulanqab	乌兰察布市	乌兰察布
+city	CN-NM	Hinggan	兴安盟	兴安
+city	CN-NM	Xilingol	锡林郭勒盟	锡林郭勒
+city	CN-NM	Alxa	阿拉善盟	阿拉善
+region	CN-LN	Liaoning	辽宁省	辽宁	Liaoning Province	Liaoning Sheng
+city	CN-LN	Shenyang	沈阳市	沈阳
+city	CN-LN	Dalian	大连市	大连
+city	CN-LN	Anshan	鞍山市	鞍山
+city	CN-LN	Fushun	抚顺市	抚顺
+city	CN-LN	Benxi	本溪市	本溪
+city	CN-LN	Dandong	丹东市	丹东
+city	CN-LN	Jinzhou	锦州市	锦州
+city	CN-LN	Yingkou	营口市	营口
+city	CN-LN	Fuxin	阜新市	阜新
+city	CN-LN	Liaoyang	辽阳市	辽阳
+city	CN-LN	Panjin	盘锦市	盘锦
+city	CN-LN	Tieling	铁岭市	铁岭
+city	CN-LN	Chaoyang	朝阳市	朝阳
+city	CN-LN	Huludao	葫芦岛市	葫芦岛
+region	CN-JL	Jilin	吉林省	吉林	Jilin Province	Jilin Sheng
+city	CN-JL	Changchun	长春市	长春
+city	CN-JL	Jilin	吉林市	吉林
+city	CN-JL	Siping	四平市	四平
+city	CN-JL	Liaoyuan	辽源市	辽源
+city	CN-JL	Tonghua	通化市	通化
+city	CN-JL	Baishan	白山市	白山
+city	CN-JL	Songyuan	松原市	松原
+city	CN-JL	Baicheng	白城市	白城
+city	CN-JL	Yanbian	延边朝鲜族自治州	延边
+region	CN-HL	Heilongjiang	黑龙江省	黑龙江	Heilongjiang Province	Heilongjiang Sheng
+city	CN-HL	Harbin	哈尔滨市	哈尔滨
+city	CN-HL	Qiqihar	齐齐哈尔市	齐齐哈尔
+city	CN-HL	Jixi	鸡西市	鸡西
+city	CN-HL	Hegang	鹤岗市	鹤岗
+city	CN-HL	Shuangyashan	双鸭山市	双鸭山
+city	CN-HL	Daqing	大庆市	大庆
+city	CN-HL	Yichun	伊春市	伊春
+city	CN-HL	Jiamusi	佳木斯市	佳木斯
+city	CN-HL	Qitaihe	七台河市	七台河
+city	CN-HL	Mudanjiang	牡丹江市	牡丹江
+city	CN-HL	Heihe	黑河市	黑河
+city	CN-HL	Suihua	绥化市	绥化
+city	CN-HL	Daxing'anling	大兴安岭地区	大兴安岭	Daxinganling
+municipality	CN-SH	Shanghai	上海市	上海
+region	CN-JS	Jiangsu	江苏省	江苏	Jiangsu Province	Jiangsu Sheng
+city	CN-JS	Nanjing	南京市	南京
+city	CN-JS	Wuxi	无锡市	无锡
+city	CN-JS	Xuzhou	徐州市	徐州
+city	CN-JS	Changzhou	常州市	常州
+city	CN-JS	Suzhou	苏州市	苏州
+city	CN-JS	Nantong	南通市	南通
+city	CN-JS	Lianyungang	连云港市	连云港
+city	CN-JS	Huai'an	淮安市	淮安	Huaian
+city	CN-JS	Yancheng	盐城市	盐城
+city	CN-JS	Yangzhou	扬州市	扬州
+city	CN-JS	Zhenjiang	镇江市	镇江
+city	CN-JS	Taizhou	泰州市	泰州
+city	CN-JS	Suqian	宿迁市	宿迁
+region	CN-ZJ	Zhejiang	浙江省	浙江	Zhejiang Province	Zhejiang Sheng
+city	CN-ZJ	Hangzhou	杭州市	杭州
+city	CN-ZJ	Ningbo	宁波市	宁波
+city	CN-ZJ	Wenzhou	温州市	温州
+city	CN-ZJ	Jiaxing	嘉兴市	嘉兴
+city	CN-ZJ	Huzhou	湖州市	湖州
+city	CN-ZJ	Shaoxing	绍兴市	绍兴
+city	CN-ZJ	Jinhua	金华市	金华
+city	CN-ZJ	Quzhou	衢州市	衢州
+city	CN-ZJ	Zhoushan	舟山市	舟山
+city	CN-ZJ	Taizhou	台州市	台州
+city	CN-ZJ	Lishui	丽水市	丽水
+region	CN-AH	Anhui	安徽省	安徽	Anhui Province	Anhui Sheng
+city	CN-AH	Hefei	合肥市	合肥
+city	CN-AH	Wuhu	芜湖市	芜湖
+city	CN-AH	Bengbu	蚌埠市	蚌埠
+city	CN-AH	Huainan	淮南市	淮南
+city	CN-AH	Ma'anshan	马鞍山市	马鞍山	Maanshan
+city	CN-AH	Huaibei	淮北市	淮北
+city	CN-AH	Tongling	铜陵市	铜陵
+city	CN-AH	Anqing	安庆市	安庆
+city	CN-AH	Huangshan	黄山市	黄山
+city	CN-AH	Chuzhou	滁州市	滁州
+city	CN-AH	Fuyang	阜阳市	阜阳
+city	CN-AH	Suzhou	宿州市	宿州
+city	CN-AH	Lu'an	六安市	六安	Luan
+city	CN-AH	Bozhou	亳州市	亳州
+city	CN-AH	Chizhou	池州市	池州
+city	CN-AH	Xuancheng	宣城市	宣城
+region	CN-FJ	Fujian	福建省	福建	Fujian Province	Fujian Sheng
+city	CN-FJ	Fuzhou	福州市	福州
+city	CN-FJ	Xiamen	厦门市	厦门	Amoy
+city	CN-FJ	Putian	莆田市	莆田
+city	CN-FJ	Sanming	三明市	三明
+city	CN-FJ	Quanzhou	泉州市	泉州
+city	CN-FJ	Zhangzhou	漳州市	漳州
+city	CN-FJ	Nanping	南平市	南平
+city	CN-FJ	Longyan	龙岩市	龙岩
+city	CN-FJ	Ningde	宁德市	宁德
+region	CN-JX	Jiangxi	江西省	江西	Jiangxi Province	Jiangxi Sheng
+city	CN-JX	Nanchang	南昌市	南昌
+city	CN-JX	Jingdezhen	景德镇市	景德镇
+city	CN-JX	Pingxiang	萍乡市	萍乡
+city	CN-JX	Jiujiang	九江市	九江
+city	CN-JX	Xinyu	新余市	新余
+city	CN-JX	Yingtan	鹰潭市	鹰潭
+city	CN-JX	Ganzhou	赣州市	赣州
+city	CN-JX	Ji'an	吉安市	吉安	Jian
+city	CN-JX	Yichun	宜春市	宜春
+city	CN-JX	Fuzhou	抚州市	抚州
+city	CN-JX	Shangrao	上饶市	上饶
+region	CN-SD	Shandong	山东省	山东	Shandong Province	Shandong Sheng
+city	CN-SD	Jinan	济南市	济南
+city	CN-SD	Qingdao	青岛市	青岛
+city	CN-SD	Zibo	淄博市	淄博
+city	CN-SD	Zaozhuang	枣庄市	枣庄
+city	CN-SD	Dongying	东营市	东营
+city	CN-SD	Yantai	烟台市	烟台
+city	CN-SD	Weifang	潍坊市	潍坊
+city	CN-SD	Jining	济宁市	济宁
+city	CN-SD	Tai'an	泰安市	泰安	Taian
+city	CN-SD	Weihai	威海市	威海
+city	CN-SD	Rizhao	日照市	日照
+city	CN-SD	Linyi	临沂市	临沂
+city	CN-SD	Dezhou	德州市	德州
+city	CN-SD	Liaocheng	聊城市	聊城
+city	CN-SD	Binzhou	滨州市	滨州
+city	CN-SD	Heze	菏泽市	菏泽
+region	CN-HA	Henan	河南省	河南	Henan Province	Henan Sheng
+city	CN-HA	Zhengzhou	郑州市	郑州
+city	CN-HA	Kaifeng	开封市	开封
+city	CN-HA	Luoyang	洛阳市	洛阳
+city	CN-HA	Pingdingshan	平顶山市	平顶山
+city	CN-HA	Anyang	安阳市	安阳
+city	CN-HA	Hebi	鹤壁市	鹤壁
+city	CN-HA	Xinxiang	新乡市	新乡
+city	CN-HA	Jiaozuo	焦作市	焦作
+city	CN-HA	Puyang	濮阳市	濮阳
+city	CN-HA	Xuchang	许昌市	许昌
+city	CN-HA	Luohe	漯河市	漯河
+city	CN-HA	Sanmenxia	三门峡市	三门峡
+city	CN-HA	Nanyang	南阳市	南阳
+city	CN-HA	Shangqiu	商丘市	商丘
+city	CN-HA	Xinyang	信阳市	信阳
+city	CN-HA	Zhoukou	周口市	周口
+city	CN-HA	Zhumadian	驻马店市	驻马店
+region	CN-HB	Hubei	湖北省	湖北	Hubei Province	Hubei Sheng
+city	CN-HB	Wuhan	武汉市	武汉
+city	CN-HB	Huangshi	黄石市	黄石
+city	CN-HB	Shiyan	十堰市	十堰
+city	CN-HB	Yichang	宜昌市	宜昌
+city	CN-HB	Xiangyang	襄阳市	襄阳
+city	CN-HB	Ezhou	鄂州市	鄂州
+city	CN-HB	Jingmen	荆门市	荆门
+city	CN-HB	Xiaogan	孝感市	孝感
+city	CN-HB	Jingzhou	荆州市	荆州
+city	CN-HB	Huanggang	黄冈市	黄冈
+city	CN-HB	Xianning	咸宁市	咸宁
+city	CN-HB	Suizhou	随州市	随州
+city	CN-HB	Enshi	恩施土家族苗族自治州	恩施
+region	CN-HN	Hunan	湖南省	湖南	Hunan Province	Hunan Sheng
+city	CN-HN	Changsha	长沙市	长沙
+city	CN-HN	Zhuzhou	株洲市	株洲
+city	CN-HN	Xiangtan	湘潭市	湘潭
+city	CN-HN	Hengyang	衡阳市	衡阳
+city	CN-HN	Shaoyang	邵阳市	邵阳
+city	CN-HN	Yueyang	岳阳市	岳阳
+city	CN-HN	Changde	常德市	常德
+city	CN-HN	Zhangjiajie	张家界市	张家界
+city	CN-HN	Yiyang	益阳市	益阳
+city	CN-HN	Chenzhou	郴州市	郴州
+city	CN-HN	Yongzhou	永州市	永州
+city	CN-HN	Huaihua	怀化市	怀化
+city	CN-HN	Loudi	娄底市	娄底
+city	CN-HN	Xiangxi	湘西土家族苗族自治州	湘西
+region	CN-GD	Guangdong	广东省	广东	Guangdong Province	Guangdong Sheng
+city	CN-GD	Guangzhou	广州市	广州	Canton
+city	CN-GD	Shaoguan	韶关市	韶关
+city	CN-GD	Shenzhen	深圳市	深圳
+city	CN-GD	Zhuhai	珠海市	珠海
+city	CN-GD	Shantou	汕头市	汕头
+city	CN-GD	Foshan	佛山市	佛山
+city	CN-GD	Jiangmen	江门市	江门
+city	CN-GD	Zhanjiang	湛江市	湛江
+city	CN-GD	Maoming	茂名市	茂名
+city	CN-GD	Zhaoqing	肇庆市	肇庆
+city	CN-GD	Huizhou	惠州市	惠州
+city	CN-GD	Meizhou	梅州市	梅州
+city	CN-GD	Shanwei	汕尾市	汕尾
+city	CN-GD	Heyuan	河源市	河源
+city	CN-GD	Yangjiang	阳江市	阳江
+city	CN-GD	Qingyuan	清远市	清远
+city	CN-GD	Dongguan	东莞市	东莞
+city	CN-GD	Zhongshan	中山市	中山
+city	CN-GD	Chaozhou	潮州市	潮州
+city	CN-GD	Jieyang	揭阳市	揭阳
+city	CN-GD	Yunfu	云浮市	云浮
+region	CN-GX	Guangxi	广西壮族自治区	广西	Guangxi Zhuang Autonomous Region
+city	CN-GX	Nanning	南宁市	南宁
+city	CN-GX	Liuzhou	柳州市	柳州
+city	CN-GX	Guilin	桂林市	桂林
+city	CN-GX	Wuzhou	梧州市	梧州
+city	CN-GX	Beihai	北海市	北海
+city	CN-GX	Fangchenggang	防城港市	防城港
+city	CN-GX	Qinzhou	钦州市	钦州
+city	CN-GX	Guigang	贵港市	贵港
+city	CN-GX	Yulin	玉林市	玉林
+city	CN-GX	Baise	百色市	百色
+city	CN-GX	Hezhou	贺州市	贺州
+city	CN-GX	Hechi	河池市	河池
+city	CN-GX	Laibin	来宾市	来宾
+city	CN-GX	Chongzuo	崇左市	崇左
+region	CN-HI	Hainan	海南省	海南	Hainan Province	Hainan Sheng
+city	CN-HI	Haikou	海口市	海口
+city	CN-HI	Sanya	三亚市	三亚
+city	CN-HI	Sansha	三沙市	三沙
+city	CN-HI	Danzhou	儋州市	儋州
+municipality	CN-CQ	Chongqing	重庆市	重庆
+region	CN-SC	Sichuan	四川省	四川	Sichuan Province	Sichuan Sheng
+city	CN-SC	Chengdu	成都市	成都
+city	CN-SC	Zigong	自贡市	自贡
+city	CN-SC	Panzhihua	攀枝花市	攀枝花
+city	CN-SC	Luzhou	泸州市	泸州
+city	CN-SC	Deyang	德阳市	德阳
+city	CN-SC	Mianyang	绵阳市	绵阳
+city	CN-SC	Guangyuan	广元市	广元
+city	CN-SC	Suining	遂宁市	遂宁
+city	CN-SC	Neijiang	内江市	内江
+city	CN-SC	Leshan	乐山市	乐山
+city	CN-SC	Nanchong	南充市	南充
+city	CN-SC	Meishan	眉山市	眉山
+city	CN-SC	Yibin	宜宾市	宜宾
+city	CN-SC	Guang'an	广安市	广安	Guangan
+city	CN-SC	Dazhou	达州市	达州
+city	CN-SC	Ya'an	雅安市	雅安	Yaan
+city	CN-SC	Bazhong	巴中市	巴中
+city	CN-SC	Ziyang	资阳市	资阳
+city	CN-SC	Aba	阿坝藏族羌族自治州	阿坝
+city	CN-SC	Garzê	甘孜藏族自治州	甘孜	Ganzi
+city	CN-SC	Liangshan	凉山彝族自治州	凉山
+region	CN-GZ	Guizhou	贵州省	贵州	Guizhou Province	Guizhou Sheng
+city	CN-GZ	Guiyang	贵阳市	贵阳
+city	CN-GZ	Liupanshui	六盘水市	六盘水
+city	CN-GZ	Zunyi	遵义市	遵义
+city	CN-GZ	Anshun	安顺市	安顺
+city	CN-GZ	Bijie	毕节市	毕节
+city	CN-GZ	Tongren	铜仁市	铜仁
+city	CN-GZ	Qianxinan	黔西南布依族苗族自治州	黔西南
+city	CN-GZ	Qiandongnan	黔东南苗族侗族自治州	黔东南
+city	CN-GZ	Qiannan	黔南布依族苗族自治州	黔南
+region	CN-YN	Yunnan	云南省	云南	Yunnan Province	Yunnan Sheng
+city	CN-YN	Kunming	昆明市	昆明
+city	CN-YN	Qujing	曲靖市	曲靖
+city	CN-YN	Yuxi	玉溪市	玉溪
+city	CN-YN	Baoshan	保山市	保山
+city	CN-YN	Zhaotong	昭通市	昭通
+city	CN-YN	Lijiang	丽江市	丽江
+city	CN-YN	Pu'er	普洱市	普洱	Puer
+city	CN-YN	Lincang	临沧市	临沧
+city	CN-YN	Chuxiong	楚雄彝族自治州	楚雄
+city	CN-YN	Honghe	红河哈尼族彝族自治州	红河
+city	CN-YN	Wenshan	文山壮族苗族自治州	文山
+city	CN-YN	Xishuangbanna	西双版纳傣族自治州	西双版纳
+city	CN-YN	Dali	大理白族自治州	大理
+city	CN-YN	Dehong	德宏傣族景颇族自治州	德宏
+city	CN-YN	Nujiang	怒江傈僳族自治州	怒江
+city	CN-YN	Diqing	迪庆藏族自治州	迪庆
+region	CN-XZ	Tibet	西藏自治区	西藏	Xizang	Tibet Autonomous Region
+city	CN-XZ	Lhasa	拉萨市	拉萨
+city	CN-XZ	Shigatse	日喀则市	日喀则	Rikaze
+city	CN-XZ	Chamdo	昌都市	昌都
+city	CN-XZ	Nyingchi	林芝市	林芝
+city	CN-XZ	Shannan	山南市	山南
+city	CN-XZ	Nagqu	那曲市	那曲
+city	CN-XZ	Ngari	阿里地区	阿里
+region	CN-SN	Shaanxi	陕西省	陕西	Shaanxi Province	Shaanxi Sheng
+city	CN-SN	Xi'an	西安市	西安	Xian
+city	CN-SN	Tongchuan	铜川市	铜川
+city	CN-SN	Baoji	宝鸡市	宝鸡
+city	CN-SN	Xianyang	咸阳市	咸阳
+city	CN-SN	Weinan	渭南市	渭南
+city	CN-SN	Yan'an	延安市	延安	Yanan
+city	CN-SN	Hanzhong	汉中市	汉中
+city	CN-SN	Yulin	榆林市	榆林
+city	CN-SN	Ankang	安康市	安康
+city	CN-SN	Shangluo	商洛市	商洛
+region	CN-GS	Gansu	甘肃省	甘肃	Gansu Province	Gansu Sheng
+city	CN-GS	Lanzhou	兰州市	兰州
+city	CN-GS	Jiayuguan	嘉峪关市	嘉峪关
+city	CN-GS	Jinchang	金昌市	金昌
+city	CN-GS	Baiyin	白银市	白银
+city	CN-GS	Tianshui	天水市	天水
+city	CN-GS	Wuwei	武威市	武威
+city	CN-GS	Zhangye	张掖市	张掖
+city	CN-GS	Pingliang	平凉市	平凉
+city	CN-GS	Jiuquan	酒泉市	酒泉
+city	CN-GS	Qingyang	庆阳市	庆阳
+city	CN-GS	Dingxi	定西市	定西
+city	CN-GS	Longnan	陇南市	陇南
+city	CN-GS	Linxia	临夏回族自治州	临夏
+city	CN-GS	Gannan	甘南藏族自治州	甘南
+region	CN-QH	Qinghai	青海省	青海	Qinghai Province	Qinghai Sheng
+city	CN-QH	Xining	西宁市	西宁
+city	CN-QH	Haidong	海东市	海东
+city	CN-QH	Haibei	海北藏族自治州	海北
+city	CN-QH	Huangnan	黄南藏族自治州	黄南
+city	CN-QH	Hainan	海南藏族自治州	海南
+city	CN-QH	Golog	果洛藏族自治州	果洛
+city	CN-QH	Yushu	玉树藏族自治州	玉树
+city	CN-QH	Haixi	海西蒙古族藏族自治州	海西
+region	CN-NX	Ningxia	宁夏回族自治区	宁夏	Ningxia Hui Autonomous Region
+city	CN-NX	Yinchuan	银川市	银川
+city	CN-NX	Shizuishan	石嘴山市	石嘴山
+city	CN-NX	Wuzhong	吴忠市	吴忠
+city	CN-NX	Guyuan	固原市	固原
+city	CN-NX	Zhongwei	中卫市	中卫
+region	CN-XJ	Xinjiang	新疆维吾尔自治区	新疆	Xinjiang Uygur Autonomous Region	Xinjiang Uyghur Autonomous Region
+city	CN-XJ	Ürümqi	乌鲁木齐市	乌鲁木齐	Urumqi	Urumchi
+city	CN-XJ	Karamay	克拉玛依市	克拉玛依
+city	CN-XJ	Turpan	吐鲁番市	吐鲁番
+city	CN-XJ	Hami	哈密市	哈密
+city	CN-XJ	Changji	昌吉回族自治州	昌吉
+city	CN-XJ	Bortala	博尔塔拉蒙古自治州	博尔塔拉
+city	CN-XJ	Bayingolin	巴音郭楞蒙古自治州	巴音郭楞
+city	CN-XJ	Aksu	阿克苏地区	阿克苏
+city	CN-XJ	Kizilsu	克孜勒苏柯尔克孜自治州	克孜勒苏
+city	CN-XJ	Kashgar	喀什地区	喀什	Kashi
+city	CN-XJ	Hotan	和田地区	和田
+city	CN-XJ	Ili	伊犁哈萨克自治州	伊犁	Yili
+city	CN-XJ	Tacheng	塔城地区	塔城	Tarbagatay
+city	CN-XJ	Altay	阿勒泰地区	阿勒泰
+region	CN-HK	Hong Kong	香港特别行政区	香港
+region	CN-MO	Macao	澳门特别行政区	澳门
+region	CN-TW	Taiwan	台湾省	台湾

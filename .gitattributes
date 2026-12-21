@@ -4,8 +4,8 @@
 * text=auto
 
 compose.yaml text eol=lf
-deploy-vm.sh text eol=lf
-database-updater/update.sh text eol=lf
+compose.example.yaml text eol=lf
+.env.example text eol=lf
 
 ###############################################################################
 # Set default behavior for command prompt diff.

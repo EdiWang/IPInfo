@@ -1,67 +1,69 @@
+using IPInfo.Localization;
 using IPInfo.Models;
+using IPInfo.Networking;
+using IPInfo.Resolution;
 using System.Net;
+using System.Net.Sockets;
 
 namespace IPInfo.Services;
 
 internal sealed class IpLookupService(
-    IpDatabaseProviderCollection databases,
+    LookupResolver resolver,
+    LookupLocalizer localizer,
+    DbAvailabilityLogState logState,
     ILogger<IpLookupService> logger)
 {
-    public IpLocationResult Lookup(IPAddress ip, ClientIpResolution? clientIp = null)
+    public LookupResolution Lookup(IPAddress ip, string? provider)
     {
-        var locations = LookupAll(ip);
-        return new IpLocationResult
+        var resolution = resolver.Resolve(ip, provider);
+        if (provider is null && resolution.Sources.Count > 0)
         {
-            QueryIp = ip.ToString(),
-            ClientIpV4 = clientIp?.IpV4?.ToString(),
-            ClientIpV6 = clientIp?.IpV6?.ToString(),
-            Country = locations.Select(location => location.Country).ToArray(),
-            Area = locations.Select(location => location.Area).ToArray(),
-            Isp = locations.Select(location => location.Isp).ToArray()
-        };
-    }
-
-    public IpLocationResult CreateEmptyResult(string queryIp, ClientIpResolution? clientIp = null)
-    {
-        return new IpLocationResult
-        {
-            QueryIp = queryIp,
-            ClientIpV4 = clientIp?.IpV4?.ToString(),
-            ClientIpV6 = clientIp?.IpV6?.ToString(),
-            Country = CreateEmptyValues(),
-            Area = CreateEmptyValues(),
-            Isp = CreateEmptyValues()
-        };
-    }
-
-    private ProviderIpLocation[] LookupAll(IPAddress ip)
-    {
-        var results = new ProviderIpLocation[databases.Count];
-        for (var i = 0; i < databases.Providers.Count; i++)
-        {
-            var provider = databases.Providers[i];
-            if (!provider.IsAvailable)
-            {
-                results[i] = ProviderIpLocation.Empty;
-                continue;
-            }
-
-            try
-            {
-                results[i] = provider.Lookup(ip);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Configured IP database provider at index {Index} failed to resolve {Ip}.", i, ip);
-                results[i] = ProviderIpLocation.Empty;
-            }
+            if (resolution.Status == ResolutionStatus.Success && logState.TryMarkRecovered(ip.AddressFamily))
+                logger.LogInformation("Location lookups recovered for {Family}.", ip.AddressFamily);
+            else if (resolution.Status == ResolutionStatus.Unavailable && logState.TryMarkUnavailable(ip.AddressFamily))
+                logger.LogError("No location database completed the lookup for {Family}.", ip.AddressFamily);
         }
-
-        return results;
+        return resolution;
     }
 
-    private string[] CreateEmptyValues()
+    public IpLookupResponse Render(IPAddress address, LookupResolution resolution, LanguageChoice language, bool details)
     {
-        return Enumerable.Repeat(string.Empty, databases.Count).ToArray();
+        var display = localizer.Render(resolution, language);
+        var ip = address.ToString();
+        var version = address.AddressFamily == AddressFamily.InterNetwork ? 4 : 6;
+        var type = IpClassifier.Classify(address);
+        IpLookupResponse response = details
+            ? new DetailedIpLookupResponse
+            {
+                Ip = ip, IpVersion = version, IpType = type, Found = resolution.Found,
+                Language = display.Language,
+                FieldLanguages = display.FieldLanguages,
+                FieldSources = display.FieldSources,
+                Sources = resolution.Sources.Select(Original).ToArray()
+            }
+            : new IpLookupResponse { Ip = ip, IpVersion = version, IpType = type, Found = resolution.Found };
+
+        return response with
+        {
+            ContinentCode = display.ContinentCode, Continent = display.Continent,
+            CountryCode = display.CountryCode, Country = display.Country,
+            RegionCode = display.RegionCode, Region = display.Region, City = display.City,
+            Latitude = display.Latitude, Longitude = display.Longitude,
+            Isp = display.Isp, Asn = display.Asn, Organization = display.Organization
+        };
+    }
+
+    private static LookupSource Original(SourceRead read)
+    {
+        var place = read.Location;
+        return new LookupSource(read.Provider, read.Status)
+        {
+            ContinentCode = place?.ContinentCode, Continent = place?.Continent?.Original,
+            CountryCode = place?.CountryCode, Country = place?.Country?.Original,
+            RegionCode = place?.RegionCode, Region = place?.Region?.Original, City = place?.City?.Original,
+            Latitude = place?.Coordinates?.Latitude, Longitude = place?.Coordinates?.Longitude,
+            UnstructuredLocation = place?.UnstructuredLocation,
+            Isp = read.Network?.Isp, Asn = read.Network?.Asn, Organization = read.Network?.Organization
+        };
     }
 }

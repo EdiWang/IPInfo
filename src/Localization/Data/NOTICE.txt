@@ -1,0 +1,34 @@
+IPInfo offline place index
+
+The assembly embeds places.tsv. No data acquisition or online translation
+is required. To update the index, review changes against these inputs, retain
+their notices, and run the full localization and resolution tests.
+
+Unicode CLDR 48 (Unicode License v3)
+
+* https://github.com/unicode-org/cldr-json/tree/48.0.0/cldr-json/cldr-localenames-full/main
+  en/territories.json and zh-Hans/territories.json. See Unicode.txt.
+  Retained the 249 country and territory codes and seven continent labels.
+  Mapped numeric continent identifiers to provider codes, selected short
+  labels for Hong Kong and Macao, and added alternate country names.
+* https://github.com/unicode-org/cldr/blob/release-48/common/subdivisions/zh.xml
+  See Unicode-Subdivisions.txt. Mapped CN subdivision keys to full codes.
+  Normalized Simplified Chinese region labels and administrative suffixes.
+  CN-HK, CN-MO and CN-TW apply only to records already identified as CN.
+  Independent HK, MO and TW country records keep their provider identity.
+
+Administrative-divisions-of-China (WTFPL v2, see Divisions.txt)
+
+* https://github.com/modood/Administrative-divisions-of-China/blob/c49d495b40ac73eb1a66f6eeae5f8fd10696f035/dist/pc.json
+  SHA-256 d28f1ecaa92519ac7e759309f23b4a1080e05eb0816c66a9ac0cc55be8aa02e1
+  The underlying administrative snapshot is from June 2023. Retained 333
+  prefecture-level names and their province associations. Excluded districts
+  and directly administered county-level units. Four municipalities serve as
+  both region and city. English names and short aliases were curated for this
+  index. This is a versioned lookup resource, not a live administrative registry.
+
+Each UTF-8 row contains type, code (parent code for cities), English name,
+Simplified Chinese name, and optional exact aliases, separated by tabs.
+Alias matching is case insensitive and scoped to the administrative parent.
+The loader also indexes English names with City and Shi for names ending in 市.
+No GeoNames or IP database records are distributed in this resource.

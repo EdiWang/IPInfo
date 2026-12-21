@@ -1,0 +1,118 @@
+using IPInfo.Networking;
+using System.Net;
+using Xunit;
+
+namespace IPInfo.Tests;
+
+public sealed class AddressTests
+{
+    [Theory]
+    [InlineData("1.1.1.1", "public")]
+    [InlineData("100.63.255.255", "public")]
+    [InlineData("100.128.0.0", "public")]
+    [InlineData("172.15.255.255", "public")]
+    [InlineData("172.32.0.0", "public")]
+    [InlineData("192.0.0.9", "public")]
+    [InlineData("192.0.0.10", "public")]
+    [InlineData("192.0.1.0", "public")]
+    [InlineData("198.20.0.0", "public")]
+    [InlineData("223.255.255.255", "public")]
+    [InlineData("64:ff9b::808:808", "public")]
+    [InlineData("2001:1::1", "public")]
+    [InlineData("2001:1::2", "public")]
+    [InlineData("2001:1::3", "public")]
+    [InlineData("2001:3::1", "public")]
+    [InlineData("2001:4:112::1", "public")]
+    [InlineData("2001:20::1", "public")]
+    [InlineData("2001:3f:ffff::1", "public")]
+    [InlineData("2001:200::", "public")]
+    [InlineData("2606:4700::1111", "public")]
+    [InlineData("3fff:1000::", "public")]
+    [InlineData("::ffff:8.8.8.8", "public")]
+    [InlineData("0.0.0.1", "reserved")]
+    [InlineData("192.0.0.8", "reserved")]
+    [InlineData("192.0.0.11", "reserved")]
+    [InlineData("192.0.0.170", "reserved")]
+    [InlineData("192.88.99.2", "reserved")]
+    [InlineData("198.18.0.0", "reserved")]
+    [InlineData("198.19.255.255", "reserved")]
+    [InlineData("240.0.0.0", "reserved")]
+    [InlineData("255.255.255.254", "reserved")]
+    [InlineData("::2", "reserved")]
+    [InlineData("64:ff9b:1::1", "reserved")]
+    [InlineData("100::1", "reserved")]
+    [InlineData("100:0:0:1::1", "reserved")]
+    [InlineData("2001::1", "reserved")]
+    [InlineData("2001:1::4", "reserved")]
+    [InlineData("2001:2::1", "reserved")]
+    [InlineData("2001:4:113::", "reserved")]
+    [InlineData("2001:10::", "reserved")]
+    [InlineData("2001:40::", "reserved")]
+    [InlineData("2001:1ff::", "reserved")]
+    [InlineData("2002::1", "reserved")]
+    [InlineData("4000::", "reserved")]
+    [InlineData("5f00::", "reserved")]
+    [InlineData("fec0::1", "reserved")]
+    [InlineData("10.0.0.0", "private")]
+    [InlineData("172.16.0.0", "private")]
+    [InlineData("172.31.255.255", "private")]
+    [InlineData("192.168.1.1", "private")]
+    [InlineData("::ffff:10.0.0.1", "private")]
+    [InlineData("fc00::", "private")]
+    [InlineData("fdff:ffff::", "private")]
+    [InlineData("127.0.0.1", "loopback")]
+    [InlineData("127.255.255.255", "loopback")]
+    [InlineData("::1", "loopback")]
+    [InlineData("::ffff:7f00:1", "loopback")]
+    [InlineData("0.0.0.0", "unspecified")]
+    [InlineData("::", "unspecified")]
+    [InlineData("169.254.0.1", "linkLocal")]
+    [InlineData("fe80::1", "linkLocal")]
+    [InlineData("febf:ffff::1", "linkLocal")]
+    [InlineData("224.0.0.0", "multicast")]
+    [InlineData("239.255.255.255", "multicast")]
+    [InlineData("ff02::1", "multicast")]
+    [InlineData("192.0.2.1", "documentation")]
+    [InlineData("198.51.100.1", "documentation")]
+    [InlineData("203.0.113.1", "documentation")]
+    [InlineData("2001:db8::8", "documentation")]
+    [InlineData("3fff::1", "documentation")]
+    [InlineData("3fff:fff:ffff::", "documentation")]
+    [InlineData("255.255.255.255", "broadcast")]
+    [InlineData("100.64.0.0", "shared")]
+    [InlineData("100.127.255.255", "shared")]
+    public void ClassifiesSpecialRangesAndExceptions(string input, string type)
+    {
+        Assert.Equal(type, IpClassifier.Classify(IPAddress.Parse(input)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("127.1")]
+    [InlineData("2130706433")]
+    [InlineData("0x7f.0.0.1")]
+    [InlineData("010.1.1.1")]
+    [InlineData("8.8.8.256")]
+    [InlineData(" 8.8.8.8")]
+    [InlineData("8.8.8.8:80")]
+    [InlineData("::ffff:008.8.8.8")]
+    [InlineData("2001::1::")]
+    [InlineData("fe80::1%3")]
+    [InlineData("[::1]")]
+    [InlineData("[::1]:80")]
+    [InlineData("example.org")]
+    public void RejectsAmbiguousInputs(string input) =>
+        Assert.False(IpAddressParser.TryParse(input, out _));
+
+    [Theory]
+    [InlineData("::FFFF:0808:0808", "8.8.8.8")]
+    [InlineData("2001:0DB8:0:0::1", "2001:db8::1")]
+    [InlineData("::ffff:8.8.8.8", "8.8.8.8")]
+    [InlineData("192.0.2.1", "192.0.2.1")]
+    public void NormalizesLiterals(string input, string expected)
+    {
+        Assert.True(IpAddressParser.TryParse(input, out var address));
+        Assert.Equal(expected, address.ToString());
+    }
+}

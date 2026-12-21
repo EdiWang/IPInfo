@@ -2,40 +2,21 @@ name: ip-info
 
 services:
   ipinfo:
-    image: ediwang.azurecr.io/ipinfo:latest
+    image: ${IPINFO_IMAGE:-ediwang.azurecr.io/ipinfo:3}
+    platform: linux/amd64
     container_name: ipinfo
     restart: unless-stopped
     mem_limit: 1g
     memswap_limit: 1g
     ports:
-      - "8000:8080"
-    environment:
-      ASPNETCORE_URLS: http://+:8080
-      DBPath: /data/qqwry.dat
-      IpDatabases__Providers__0__Type: Qqwry
-      IpDatabases__Providers__0__Path: /data/qqwry.dat
-      IpDatabases__Providers__1__Type: MaxMindGeoLite2City
-      IpDatabases__Providers__1__Path: /data/GeoLite2-City.mmdb
-      IpDatabases__Providers__1__Locale: zh-CN
-      IpDb__AutoUpdate: "true"
-      DATA_DIR: /data
-      DATABASES: ${DATABASES:-qqwry,geolite2-city}
-      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
-      QQWRY_URL: ${QQWRY_URL:-}
-      GEOLITE2_CITY_URL: ${GEOLITE2_CITY_URL:-}
-      SCHEDULE_TIME: ${SCHEDULE_TIME:-03:00}
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5m
+      - "${IPINFO_PORT:-8000}:8080"
     volumes:
       - type: bind
         source: ${IPINFO_DATA_DIR:-/opt/docker/ip-info/data}
         target: /data
-      # Follow the VM's local timezone so "03:00" means 03:00 on the host.
-      - type: bind
-        source: /etc/localtime
-        target: /etc/localtime
-        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      DatabaseUpdate__Enabled: "${DatabaseUpdate__Enabled:-true}"
+      DatabaseUpdate__Automatic: "${DatabaseUpdate__Automatic:-true}"
+      DatabaseUpdate__DefaultIntervalHours: "${DatabaseUpdate__DefaultIntervalHours:-24}"
