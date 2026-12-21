@@ -1,4 +1,4 @@
-# IPInfo B12 validation report
+# IPInfo validation report
 
 ## Reproduce the run
 
@@ -27,7 +27,7 @@ Measured on 2026-12-21 against the application at `197f1bf` with plan revision `
 | 4.xdb | ip2region IPv4 2026-12-17 | 11123930 | `b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996` |
 | 6.xdb | ip2region IPv6 2026-12-17 | 37283723 | `ff19d609aed160428dc1070af2a9bcd1ddefbb2e74704086f6da701e4ef586f4` |
 
-Downloaded from the [DB-IP City](https://db-ip.com/db/download/ip-to-city-lite), [DB-IP ASN](https://db-ip.com/db/download/ip-to-asn-lite) and [ip2region](https://github.com/lionsoul2014/ip2region/tree/master/data) sources described in [PLAN.md](../../PLAN.md). Decompressed SHA-1 values and XDB Git blob IDs matched B0. Credit [DB-IP](https://db-ip.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These samples use merged, localized results.
+Downloaded from the [DB-IP City](https://db-ip.com/db/download/ip-to-city-lite), [DB-IP ASN](https://db-ip.com/db/download/ip-to-asn-lite) and [ip2region](https://github.com/lionsoul2014/ip2region/tree/master/data) sources. Decompressed SHA-1 values and XDB Git blob IDs matched the recorded inputs. Credit [DB-IP](https://db-ip.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These samples use merged, localized results.
 
 The real-data suite checked 8.8.8.8, 223.5.5.5, 2400:3200::1 and 2606:4700:4700::1111 in English, Simplified Chinese and original mode. All twelve pairs had 16 standard and 20 detailed properties, identical shared values, a city and ASN, and three completed source reads. Examples include Mountain View with AS15169 and Hangzhou / 杭州市 with AS37963. These are compatibility checks, not an independent geographic accuracy study.
 
