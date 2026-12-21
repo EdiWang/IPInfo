@@ -454,6 +454,10 @@ dotnet test src\IPInfo.slnx
 
 Tests use generated MMDB, XDB and QQWry fixtures and do not require a real database file.
 
+The [optional validation lab](tests/Validation/REPORT.md) exercises a real
+four-file deployment, sustained HTTP load, live replacement and failed updates.
+It runs separately from the deterministic suite and requires local snapshots.
+
 ## Operations Notes
 
 - Public addresses return 422 if no enabled location provider supports the

@@ -1,6 +1,6 @@
 # IPInfo 3.0 implementation plan
 
-**Current work** — B0 through B11 accepted. B12 integrated validation and performance authorized on `codex/ipinfo-3.0`.
+**Current work** — B0 through B11 accepted. B12 validation complete and awaiting owner acceptance on `codex/ipinfo-3.0`.
 
 **Baseline** — IPInfo 2.1.0 at `8fef004` on `master`. This is the target design for 3.0. Project version and publication workflow changes remain in B13.
 
@@ -473,7 +473,7 @@ The baseline workflow publishes `latest` on pushes to `master`. Keep development
 
 ## 12. Batch acceptance and progress
 
-**Authorized scope** — B12 only. Wait for owner acceptance before B13.
+**Authorized scope** — B12 complete. Wait for owner acceptance and authorization before B13.
 
 ### B0 evidence checklist
 
@@ -502,13 +502,21 @@ Each row defines scope and minimum acceptance evidence. Keep later features out 
 | B9 | CLI and local IPC | Status, targeted and forced updates, mutual exclusion, unavailable IPC and offline denial tested | Accepted |
 | B10 | Operational pipeline | Readiness matrix, public metadata, trust modes, limits, privacy, structured logs and metrics verified | Accepted |
 | B11 | Docker and Compose, removal of obsolete scripts | AMD64 non-root build, first boot, existing volume, manual mount, no old updater dependency and readiness verified | Accepted |
-| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | In progress |
+| B12 | Integrated validation and performance | Deterministic suite, real-data suite, soak, concurrency, failure injection and performance report | Awaiting acceptance |
 | B13 | English docs, version, CI and release preparation | Configuration examples, licenses, README, updated repository guidance, Compose pin and trigger/tag behavior reviewed without publication | Pending |
 | B14 | Final acceptance and release candidate review | Full regression results, known limitations, release checks and explicit owner sign-off before release | Pending |
 
 ### Record for every batch
 
 Maintain a concise technical record for each batch. Keep current facts and outstanding issues. Include scope and exclusions, changed files, automated commands and results, manual checks and observed behavior, remaining risks, rollback method, commit reference, owner acceptance and authorization for the next batch. Record a commit reference in the subsequent progress update to avoid a self-referential commit hash. A passing test run alone does not authorize the next batch.
+
+### B12 implementation and verification
+
+- **Scope** — Plan revision `01cdaa6`. B11 implementation `197f1bf` accepted. See the [validation report](tests/Validation/REPORT.md) for the complete workload, input hashes, commands, measurements and limits. `tests/Validation/Run.ps1`, `Activation.ps1` and file-based `Probe.cs` are opt-in tools, separate from ordinary CI and the shipping image. README.md links to the report. No application or deployment changes.
+- **Verification** — `dotnet build src/IPInfo.csproj` passed without warnings or errors. `dotnet test tests/IPInfo.Tests/IPInfo.Tests.csproj` passed 386/386 in Windows Debug and Release. The complete Linux AMD64 Release suite passed 386/386. Built the Docker image from src. Checked four authentic snapshots against B0 hashes, twelve pairs of standard and detailed responses, 16 timed HTTP cases and a five-minute mixed run. Also ran the wrapper end to end with shortened matrix and soak times and the full concurrent activation test.
+- **Results** — Linux AMD64 with 2 CPUs and 2 GiB, managed files on a Docker volume. Empty local-mirror startup took 0.82 s to readiness and 1.23 s to all four files. Existing-volume readiness took 0.72 s. Standard throughput averaged 49,318 requests/s. Worst case P95/P99 across the matrix was 0.49/1.54 ms. Five-minute load completed 15,060,851 requests without HTTP errors. Median cgroup usage was 106.39 MiB. Activation peaked at 380.94 MiB. Twelve successful file switches and six rejected candidates produced no observed lookup failures. A separate damaged-file restart verified family-specific fallback and repair.
+- **Limitations** — Read-only fixed files on a Docker volume took 0.63 s to readiness. Docker Desktop with a Windows-hosted directory took 12.36 s idle and 22.60 s with other activity, exceeding the proposed 10 s reference. Do not extrapolate to native Linux bind mounts. Retain this as a deployment caveat for B13. The baseline excludes public-network transfer, a reverse proxy, QQWry throughput and long-duration stability claims. Real files and generated results stay outside Git.
+- **Rollback** — Revert the B12 validation commit to remove the lab and report. No runtime or storage rollback is required. Record the implementation commit upon acceptance.
 
 ### B11 implementation and verification
 
